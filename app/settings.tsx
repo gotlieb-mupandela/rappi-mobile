@@ -1,17 +1,18 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { openSitePage } from '@/src/api/account';
 import { ActionSheet, SettingsGroup, SettingsRow, SettingsSwitchRow } from '@/src/components/settings';
-import { Screen } from '@/src/components/ui';
+import { BrandMark, PrimaryButton, Screen, SecondaryButton, SkeletonList } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { MARKETS } from '@/src/i18n/market';
 import { useAuth } from '@/src/lib/auth';
 import { hapticsSupported, setHapticsEnabled, tapHaptic, useHapticsEnabled } from '@/src/lib/haptics';
 import { enableNotifications, useNotificationState } from '@/src/lib/push';
-import { space } from '@/src/theme';
+import { makeStyles } from '@/src/lib/theme';
+import { fonts, space } from '@/src/theme';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -19,9 +20,39 @@ function openSystemSettings() {
   void Linking.openSettings().catch(() => undefined);
 }
 
+function SignedOutSettings() {
+  const { t } = useLocale();
+  const guest = useGuestStyles();
+  return (
+    <Screen title={t('settings.title')} back>
+      <View style={guest.wrap}>
+        <BrandMark height={84} />
+        <Text style={guest.title}>Sign in to see settings</Text>
+        <Text style={guest.text}>Create an account or sign in to manage notifications, security and app preferences.</Text>
+        <View style={guest.actions}>
+          <PrimaryButton label="Sign in" onPress={() => router.replace('/auth/login')} />
+          <SecondaryButton label="Create account" onPress={() => router.replace('/auth/signup')} />
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
 export default function SettingsScreen() {
+  const { user, ready } = useAuth();
+  const { t } = useLocale();
+  if (!ready) {
+    return (
+      <Screen title={t('settings.title')} back>
+        <SkeletonList count={4} />
+      </Screen>
+    );
+  }
+  return user ? <SignedInSettings /> : <SignedOutSettings />;
+}
+
+function SignedInSettings() {
   const { market, setMarket, t } = useLocale();
-  const { user } = useAuth();
   const [marketOpen, setMarketOpen] = useState(false);
   const haptics = useHapticsEnabled();
   const [notifications, refreshNotifications] = useNotificationState();
@@ -40,9 +71,7 @@ export default function SettingsScreen() {
   const notificationFooter =
     notifications === 'blocked'
       ? "Notifications are blocked for Rappi Sport. Tap the switch to open your phone's settings and allow them."
-      : user
-        ? "We'll only notify you about your orders. You can change this anytime in your phone's settings."
-        : 'Sign in to get updates about your orders on this phone.';
+      : "We'll only notify you about your orders. You can change this anytime in your phone's settings.";
 
   return (
     <Screen title={t('settings.title')} back>
@@ -83,11 +112,9 @@ export default function SettingsScreen() {
           </SettingsGroup>
         ) : null}
 
-        {user ? (
-          <SettingsGroup title="Security">
-            <SettingsRow icon="lock-closed-outline" label="Change password" onPress={() => router.push('/settings/password')} />
-          </SettingsGroup>
-        ) : null}
+        <SettingsGroup title="Security">
+          <SettingsRow icon="lock-closed-outline" label="Change password" onPress={() => router.push('/settings/password')} />
+        </SettingsGroup>
 
         <SettingsGroup title="About">
           <SettingsRow icon="information-circle-outline" label="App version" value={APP_VERSION} />
@@ -111,3 +138,10 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: { padding: space.screen, gap: 24, paddingBottom: 48 },
 });
+
+const useGuestStyles = makeStyles(({ colors }) => ({
+  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: space.screen, paddingBottom: 80 },
+  title: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text, textAlign: 'center' },
+  text: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
+  actions: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
+}));

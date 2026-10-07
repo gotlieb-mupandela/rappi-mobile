@@ -164,7 +164,6 @@ export default function AccountScreen() {
           </SettingsGroup>
           <SettingsGroup title={t('settings.preferences')}>
             <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} value={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
-            <SettingsRow icon="settings-outline" label="Settings" detail="Notifications and app preferences" onPress={() => router.push('/settings')} />
           </SettingsGroup>
           <HelpAndLegal onContact={() => setContactOpen(true)} />
           <VersionFooter />
