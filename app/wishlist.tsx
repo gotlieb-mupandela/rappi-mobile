@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -11,6 +10,7 @@ import { fetchProduct } from '@/src/api/product';
 import { fetchStock } from '@/src/api/stock';
 import type { Product, StockResponse } from '@/src/api/types';
 import { SizePicker } from '@/src/components/SizePicker';
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { EmptyState, ErrorState, PressableScale, Screen, SecondaryButton, SkeletonBlock, TextButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
@@ -263,15 +263,13 @@ function WishlistItem({
           accessibilityLabel={`Open ${name}`}
           onPress={() => router.push(href)}
           style={({ pressed }) => [styles.photo, pressed && styles.pressed]}>
-          {product.imageUrl ? (
-            <Image
-              source={{ uri: sizedImage(product.imageUrl, IMAGE_WIDTH.card) }}
-              style={[styles.fill, soldOut && styles.dim]}
-              contentFit="contain"
-              cachePolicy="memory-disk"
-              transition={200}
-            />
-          ) : null}
+          <RemoteImage
+            uri={sizedImage(product.imageUrl, IMAGE_WIDTH.card)}
+            style={[styles.fill, soldOut && styles.dim]}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            transition={200}
+          />
         </Pressable>
         <Pressable onPress={() => router.push(href)} style={styles.info}>
           <Text style={styles.name} numberOfLines={2}>
@@ -320,7 +318,7 @@ function GoneSection({ items, onRemove, onClear }: { items: GoneItem[]; onRemove
           <View key={entry.code} style={styles.goneRow}>
             <View style={styles.gonePhoto}>
               {product?.imageUrl ? (
-                <Image source={{ uri: sizedImage(product.imageUrl, IMAGE_WIDTH.thumb) }} style={[styles.fill, styles.dim]} contentFit="contain" cachePolicy="memory-disk" />
+                <RemoteImage uri={sizedImage(product.imageUrl, IMAGE_WIDTH.thumb)} style={[styles.fill, styles.dim]} contentFit="contain" cachePolicy="memory-disk" />
               ) : (
                 <Ionicons name="image-outline" size={20} color={colors.muted} />
               )}

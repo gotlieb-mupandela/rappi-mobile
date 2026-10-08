@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -10,6 +9,7 @@ import { isUnavailableStatus } from '@/src/api/client';
 import { fetchProduct } from '@/src/api/product';
 import { fetchStock } from '@/src/api/stock';
 import { HeartButton } from '@/src/components/HeartButton';
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { QtyStepper } from '@/src/components/QtyStepper';
 import { SizePicker } from '@/src/components/SizePicker';
 import { EmptyState, ErrorState, PrimaryButton, Screen } from '@/src/components/ui';
@@ -151,9 +151,9 @@ export default function ProductScreen() {
                 }}>
                 {images.length > 0 ? (
                   images.map((uri) => (
-                    <Image
+                    <RemoteImage
                       key={uri}
-                      source={{ uri: sizedImage(uri, IMAGE_WIDTH.full) }}
+                      uri={sizedImage(uri, IMAGE_WIDTH.full)}
                       placeholder={{ uri: sizedImage(uri, IMAGE_WIDTH.card) }}
                       placeholderContentFit="contain"
                       style={{ width, height: width }}

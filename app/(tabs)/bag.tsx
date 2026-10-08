@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { EmptyState, PrimaryButton, Screen, SkeletonList } from '@/src/components/ui';
 import { QtyStepper } from '@/src/components/QtyStepper';
 import { useLocale } from '@/src/i18n/LocaleProvider';
@@ -66,15 +66,13 @@ export default function BagScreen() {
                 )}>
                 <View style={styles.card}>
                   <View style={styles.photo}>
-                    {line.imageUrl ? (
-                      <Image
-                        source={{ uri: sizedImage(line.imageUrl, IMAGE_WIDTH.thumb) }}
-                        style={styles.fill}
-                        contentFit="contain"
-                        cachePolicy="memory-disk"
-                        transition={150}
-                      />
-                    ) : null}
+                    <RemoteImage
+                      uri={sizedImage(line.imageUrl, IMAGE_WIDTH.thumb)}
+                      style={styles.fill}
+                      contentFit="contain"
+                      cachePolicy="memory-disk"
+                      transition={150}
+                    />
                   </View>
                   <View style={styles.body}>
                     <Text style={styles.name} numberOfLines={2}>

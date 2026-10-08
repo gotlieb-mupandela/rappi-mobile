@@ -8,6 +8,7 @@ import { ALL_FOLDER, fetchCatalog, fetchHubTypes, fetchNav, subFolderKey } from 
 import { openCatalogFolder } from '@/src/components/FolderBrowser';
 import { MenuGrid } from '@/src/components/MenuGrid';
 import { ProductCard } from '@/src/components/ProductCard';
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { Chip, ErrorState, PressableScale, Screen, SecondaryButton, SkeletonBlock, SkeletonGrid } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { categoryName, hubImage } from '@/src/lib/categories';
@@ -85,7 +86,7 @@ export function CategoryHub({ slug }: { slug: string }) {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           {heroImage ? (
-            <Image source={{ uri: heroImage }} style={styles.fill} contentFit="cover" contentPosition="top" cachePolicy="memory-disk" transition={250} />
+            <RemoteImage uri={heroImage} style={styles.fill} contentFit="cover" contentPosition="top" cachePolicy="memory-disk" transition={250} />
           ) : null}
           <Image source={SHADE} style={styles.heroShade} contentFit="fill" pointerEvents="none" />
           <View style={styles.heroText}>
@@ -169,7 +170,7 @@ export function CategoryHub({ slug }: { slug: string }) {
                         openAthlete(athlete.slug, athlete.label);
                       }}
                       style={styles.athleteCard}>
-                      {image ? <Image source={{ uri: image }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={200} /> : null}
+                      <RemoteImage uri={image} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={200} />
                       <Image source={SHADE} style={styles.athleteShade} contentFit="fill" pointerEvents="none" />
                       <Text style={styles.athleteName}>{athlete.label}</Text>
                     </PressableScale>

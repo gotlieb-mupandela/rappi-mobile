@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Product } from '@/src/api/types';
 import { HeartButton } from '@/src/components/HeartButton';
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { PressableScale } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
@@ -45,16 +45,14 @@ export function ProductCard({ product }: Props) {
         scaleTo={0.97}
         style={styles.card}>
         <View style={styles.well}>
-          {product.imageUrl ? (
-            <Image
-              source={{ uri: sizedImage(product.imageUrl, IMAGE_WIDTH.card) }}
-              style={[styles.image, badge?.tone === 'sold' && styles.soldImage]}
-              contentFit="contain"
-              cachePolicy="memory-disk"
-              recyclingKey={product.code}
-              transition={200}
-            />
-          ) : null}
+          <RemoteImage
+            uri={sizedImage(product.imageUrl, IMAGE_WIDTH.card)}
+            style={[styles.image, badge?.tone === 'sold' && styles.soldImage]}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            recyclingKey={product.code}
+            transition={200}
+          />
           {badge ? (
             <View style={[styles.badge, styles[badge.tone]]}>
               <Text style={[styles.badgeText, badgeTextStyle[badge.tone]]}>{badge.label}</Text>

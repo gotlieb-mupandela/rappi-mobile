@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { pressHaptic, tapHaptic } from '@/src/lib/haptics';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
 import { OfflineBanner } from '@/src/lib/offline';
@@ -296,7 +297,7 @@ export function FolderCard({
       style={styles.folder}>
       <View style={styles.folderImage}>
         {imageUrl ? (
-          <Image source={{ uri: sizedImage(imageUrl, IMAGE_WIDTH.card) }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={180} />
+          <RemoteImage uri={sizedImage(imageUrl, IMAGE_WIDTH.card)} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={180} />
         ) : null}
       </View>
       <Text style={styles.folderName} numberOfLines={2}>
@@ -319,7 +320,7 @@ export function TypeCard({ name, imageUrl, onPress }: { name: string; imageUrl?:
         onPress();
       }}>
       <View style={styles.typeImage}>
-        {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={180} /> : null}
+        <RemoteImage uri={sizedImage(imageUrl, IMAGE_WIDTH.card)} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={180} />
       </View>
       <View style={styles.typeRow}>
         <Text style={styles.typeName} numberOfLines={1}>

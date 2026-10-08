@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { WishlistNavButton } from '@/src/components/HeartButton';
+import { RemoteImage } from '@/src/components/RemoteImage';
 import { Screen } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { categoryName, HOME_TILES } from '@/src/lib/categories';
@@ -45,7 +45,7 @@ export default function HomeScreen() {
                   light && styles.tileLight,
                   pressed && styles.tilePressed,
                 ]}>
-                <Image source={{ uri: tile.image }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={250} />
+                <RemoteImage uri={tile.image} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={250} />
                 {light
                   ? null
                   : SCRIM_STEPS.map((height) => (
