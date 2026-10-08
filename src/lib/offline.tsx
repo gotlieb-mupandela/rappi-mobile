@@ -13,8 +13,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const update = (state: Network.NetworkState) => {
-      setOffline(state.isConnected === false || state.isInternetReachable === false);
-      // Reachability checks fail on some working networks (captive DNS, VPNs), so only a lost connection pauses queries.
+      // Reachability checks fail on slow or lossy networks that still work, so only a lost connection counts as offline.
+      setOffline(state.isConnected === false);
       onlineManager.setOnline(state.isConnected !== false);
     };
 

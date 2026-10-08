@@ -80,7 +80,7 @@ function SignedInSettings() {
           <SettingsRow
             icon="language-outline"
             label={t('settings.languageCurrency')}
-            value={MARKETS[market].label}
+            detail={MARKETS[market].label}
             onPress={() => setMarketOpen(true)}
           />
         </SettingsGroup>

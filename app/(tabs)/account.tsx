@@ -163,7 +163,7 @@ export default function AccountScreen() {
             <SettingsRow icon="heart-outline" label="Wishlist" value={wishlistValue} onPress={() => router.push('/wishlist')} />
           </SettingsGroup>
           <SettingsGroup title={t('settings.preferences')}>
-            <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} value={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
+            <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} detail={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
           </SettingsGroup>
           <HelpAndLegal onContact={() => setContactOpen(true)} />
           <VersionFooter />
@@ -218,7 +218,7 @@ export default function AccountScreen() {
           <SettingsRow icon="person-outline" label="Profile details" detail="Name and profile photo" onPress={() => router.push('/profile')} />
           <SettingsRow icon="lock-closed-outline" label="Change password" onPress={() => router.push('/settings/password')} />
           <SettingsRow icon="settings-outline" label="Settings" detail="Notifications and app preferences" onPress={() => router.push('/settings')} />
-          <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} value={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
+          <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} detail={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
         </SettingsGroup>
 
         <HelpAndLegal onContact={() => setContactOpen(true)} />
