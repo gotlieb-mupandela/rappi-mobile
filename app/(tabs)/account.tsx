@@ -149,27 +149,15 @@ export default function AccountScreen() {
   if (!user) {
     return (
       <Screen title={t('tabs.account')}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.guest}>
-            <BrandMark height={84} />
-            <Text style={styles.guestTitle}>Your Rappi account</Text>
-            <Text style={styles.guestText}>Sign in to track orders, save your details and check out faster.</Text>
-            <View style={styles.guestActions}>
-              <PrimaryButton label="Sign in" onPress={() => router.push('/auth/login')} />
-              <SecondaryButton label="Create account" onPress={() => router.push('/auth/signup')} />
-            </View>
+        <View style={styles.guest}>
+          <BrandMark height={96} />
+          <Text style={styles.guestTitle}>Your Rappi account</Text>
+          <Text style={styles.guestText}>Sign in to track orders, save your details and check out faster.</Text>
+          <View style={styles.guestActions}>
+            <PrimaryButton label="Sign in" onPress={() => router.push('/auth/login')} />
+            <SecondaryButton label="Create account" onPress={() => router.push('/auth/signup')} />
           </View>
-          <SettingsGroup title="My shopping">
-            <SettingsRow icon="heart-outline" label="Wishlist" value={wishlistValue} onPress={() => router.push('/wishlist')} />
-          </SettingsGroup>
-          <SettingsGroup title={t('settings.preferences')}>
-            <SettingsRow icon="language-outline" label={t('settings.languageCurrency')} detail={MARKETS[market].label} onPress={() => setMarketOpen(true)} />
-          </SettingsGroup>
-          <HelpAndLegal onContact={() => setContactOpen(true)} />
-          <VersionFooter />
-        </ScrollView>
-        {contact}
-        {marketSheet}
+        </View>
       </Screen>
     );
   }
@@ -294,7 +282,7 @@ export default function AccountScreen() {
 const useStyles = makeStyles(({ colors }) => ({
   content: { padding: space.screen, gap: 24, paddingBottom: 48 },
   pressed: { opacity: 0.8 },
-  guest: { alignItems: 'center', gap: 10, paddingTop: 8 },
+  guest: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: space.screen, paddingBottom: 64 },
   guestTitle: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text },
   guestText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
   guestActions: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
