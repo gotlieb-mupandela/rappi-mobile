@@ -21,3 +21,10 @@ test('website images are not sent through the resizer', () => {
   assert.equal(sizedImage(site, IMAGE_WIDTH.card), site);
   assert.equal(sizedImage(undefined, IMAGE_WIDTH.card), undefined);
 });
+
+test('the resizer keeps a version tag so a replaced photo is not reused', () => {
+  const source = `${joma}?v=abc`;
+  const resized = sizedImage(source, IMAGE_WIDTH.card)!;
+  assert.match(resized, /wsrv\.nl/);
+  assert.equal(originalImage(resized), source);
+});

@@ -8,8 +8,19 @@ const JOMA_V1 = 'https://v1.joma-sport.net/files/0001/h1bk2b91212b127y123ydhe783
 /** `J:` and `V:` are Joma image files, `/brand/...` are website assets. Same sources the website tiles use. */
 export function menuImage(ref: string | undefined, width = 640): string | undefined {
   if (!ref) return undefined;
-  if (ref.startsWith('http')) return ref;
   if (ref.startsWith('/')) return `${SITE}/_next/image?url=${encodeURIComponent(ref)}&w=${width}&q=75`;
+  if (ref.startsWith('http')) {
+    if (ref.includes('/_next/image?') || ref.startsWith('https://wsrv.nl/')) return ref;
+    try {
+      const url = new URL(ref);
+      if (url.hostname.endsWith('rappisportshub.com')) {
+        return `${SITE}/_next/image?url=${encodeURIComponent(`${url.pathname}${url.search}`)}&w=${width}&q=75`;
+      }
+    } catch {
+      return sizedImage(ref, width);
+    }
+    return sizedImage(ref, width);
+  }
   const source = ref.startsWith('J:') ? JOMA + ref.slice(2) : ref.startsWith('V:') ? JOMA_V1 + ref.slice(2) : ref;
   return sizedImage(source, width);
 }
@@ -168,7 +179,7 @@ export const MENUS: Menu[] = [
     key: 'kids',
     name: 'Children',
     title: 'Children',
-    image: 'J:500747.475_1.jpg',
+    image: 'J:500828.345_2.jpg',
     cat: 'sportswear',
     audience: 'kids',
     nodes: [

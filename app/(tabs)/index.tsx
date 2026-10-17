@@ -5,8 +5,11 @@ import { WishlistNavButton } from '@/src/components/HeartButton';
 import { RemoteImage } from '@/src/components/RemoteImage';
 import { Screen } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
-import { categoryName, HOME_TILES } from '@/src/lib/categories';
+import { categoryName } from '@/src/lib/categories';
 import { tapHaptic } from '@/src/lib/haptics';
+import { IMAGE_WIDTH } from '@/src/lib/images';
+import { menuImage } from '@/src/lib/menus';
+import { useStorefront } from '@/src/lib/storefront';
 import { makeStyles } from '@/src/lib/theme';
 import { fonts, space } from '@/src/theme';
 
@@ -14,6 +17,7 @@ const SCRIM_STEPS = [55, 48, 42, 36, 31, 26, 22, 18, 14, 10] as const;
 
 export default function HomeScreen() {
   const { market, t } = useLocale();
+  const { homeTiles } = useStorefront();
   const styles = useStyles();
   const language = market === 'eu' ? 'fr' : 'en';
   const tileLabel = (key: string, fallback: string) => {
@@ -27,7 +31,7 @@ export default function HomeScreen() {
     <Screen wordmark right={<WishlistNavButton />}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.grid}>
-          {HOME_TILES.map((tile) => {
+          {homeTiles.map((tile) => {
             const light = tile.tone === 'light';
             const label = tileLabel(tile.key, tile.label);
             return (
@@ -45,7 +49,7 @@ export default function HomeScreen() {
                   light && styles.tileLight,
                   pressed && styles.tilePressed,
                 ]}>
-                <RemoteImage uri={tile.image} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={250} />
+                <RemoteImage uri={menuImage(tile.image, IMAGE_WIDTH.full)} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={250} />
                 {light
                   ? null
                   : SCRIM_STEPS.map((height) => (

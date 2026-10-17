@@ -74,6 +74,7 @@ const PERSISTED_QUERIES = new Set([
   'hub-overview',
   'hub-types',
   'hub-athlete',
+  'storefront',
 ]);
 
 const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'rappi-query-cache', throttleTime: 2_000 });

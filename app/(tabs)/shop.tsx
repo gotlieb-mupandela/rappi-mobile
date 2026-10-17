@@ -3,14 +3,15 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { FolderCard, Screen } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
-import { findMenu, menuImage, NAV_MENU_KEYS, type Menu } from '@/src/lib/menus';
+import { menuImage, NAV_MENU_KEYS, type Menu } from '@/src/lib/menus';
+import { useStorefront } from '@/src/lib/storefront';
 import { space } from '@/src/theme';
-
-const NAV_MENUS = NAV_MENU_KEYS.map((key) => findMenu(key)).filter((menu): menu is Menu => !!menu);
 
 export default function ShopScreen() {
   const { t } = useLocale();
-  const menuCells: (Menu | null)[] = NAV_MENUS.length % 2 === 1 ? [...NAV_MENUS, null] : NAV_MENUS;
+  const { menus } = useStorefront();
+  const navMenus = NAV_MENU_KEYS.map((key) => menus.find((menu) => menu.key === key)).filter((menu): menu is Menu => !!menu);
+  const menuCells: (Menu | null)[] = navMenus.length % 2 === 1 ? [...navMenus, null] : navMenus;
   const menuRows: (Menu | null)[][] = [];
   for (let index = 0; index < menuCells.length; index += 2) menuRows.push(menuCells.slice(index, index + 2));
 

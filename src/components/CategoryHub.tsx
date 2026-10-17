@@ -15,6 +15,7 @@ import { categoryName, hubImage } from '@/src/lib/categories';
 import { pressHaptic, tapHaptic } from '@/src/lib/haptics';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
 import { AUDIENCE_IMAGES, HUB_DESCRIPTIONS, HUB_TYPES, menuImage, type MenuNode } from '@/src/lib/menus';
+import { useStorefront } from '@/src/lib/storefront';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius, space } from '@/src/theme';
 
@@ -30,6 +31,7 @@ const SHADE = require('@/assets/images/shade.png');
 export function CategoryHub({ slug }: { slug: string }) {
   const { folderName, market, t } = useLocale();
   const { colors } = useTheme();
+  const { homeTiles, hubCovers, overlays } = useStorefront();
   const styles = useStyles();
   const name = categoryName(slug, market === 'eu' ? 'fr' : 'en');
 
@@ -55,12 +57,17 @@ export function CategoryHub({ slug }: { slug: string }) {
   });
 
   const crumbs = [name];
-  const types: MenuNode[] =
-    staticTypes ??
-    (folders.data ?? []).map((folder) => ({ key: folder.key, name: folderName(folder.key, folder.name), image: folder.imageUrl, folder: folder.key }));
+  const liveTiles = slug === 'sportswear' ? overlays?.men?.tiles : undefined;
+  const types: MenuNode[] = (staticTypes ?? (folders.data ?? []).map((folder) => ({
+    key: folder.key,
+    name: folderName(folder.key, folder.name),
+    image: folder.imageUrl,
+    folder: folder.key,
+  }))).map((node) => (liveTiles?.[node.key] ? { ...node, image: liveTiles[node.key] } : node));
   const subs = nav.data?.taxonomy?.[slug] ?? [];
   const products = overview.data?.products ?? [];
-  const heroImage = hubImage(slug) ?? sizedImage(products[0]?.imageUrl, IMAGE_WIDTH.full);
+  const heroImage =
+    menuImage(hubCovers?.[slug] || hubImage(slug, homeTiles), IMAGE_WIDTH.full) ?? sizedImage(products[0]?.imageUrl, IMAGE_WIDTH.full);
   const shopAll = () => openCatalogFolder({ cat: slug, folder: ALL_FOLDER, name: 'Shop all', crumbs, leaf: true });
   const openAthlete = (audience: string, label: string) => {
     if (slug === 'shoes') {
@@ -159,7 +166,9 @@ export function CategoryHub({ slug }: { slug: string }) {
             <SectionHeader title="Shop by athlete" />
             <View style={[styles.athletes, styles.padded]}>
               {athleteCards.map((athlete) => {
-                const image = menuImage(AUDIENCE_IMAGES[athlete.slug]) ?? sizedImage(athlete.data?.products[0]?.imageUrl, IMAGE_WIDTH.card);
+                const image =
+                  menuImage(hubCovers?.[athlete.slug] ?? AUDIENCE_IMAGES[athlete.slug]) ??
+                  sizedImage(athlete.data?.products[0]?.imageUrl, IMAGE_WIDTH.card);
                 return (
                   <View key={athlete.slug} style={styles.athlete}>
                     <PressableScale

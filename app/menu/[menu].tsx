@@ -5,11 +5,13 @@ import { MenuGrid } from '@/src/components/MenuGrid';
 import { EmptyState, PathTrail, Screen } from '@/src/components/ui';
 import { findMenu, parseMenuPath, resolveMenuPath } from '@/src/lib/menus';
 import { goBack } from '@/src/lib/navigation';
+import { useStorefront } from '@/src/lib/storefront';
 import { space } from '@/src/theme';
 
 export default function MenuScreen() {
   const params = useLocalSearchParams<{ menu: string; path?: string }>();
-  const menu = findMenu(params.menu);
+  const { menus } = useStorefront();
+  const menu = menus.find((item) => item.key === params.menu) ?? findMenu(params.menu);
   const path = parseMenuPath(params.path);
   const resolved = menu ? resolveMenuPath(menu, path) : null;
 

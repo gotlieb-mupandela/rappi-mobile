@@ -52,7 +52,7 @@ const SITE = 'https://www.rappisportshub.com';
 const jomaImage = (file: string, width: number) =>
   `https://wsrv.nl/?url=${encodeURIComponent(`https://www.joma-sport.com/on/demandware.static/-/Sites-joma-masterCatalog/default/images/medium/${file}`)}&w=${width}&output=webp&q=75`;
 
-type HomeTile = {
+export type HomeTile = {
   key: string;
   label: string;
   href: string;
@@ -67,12 +67,12 @@ export const HOME_TILES: HomeTile[] = [
   { key: 'running', label: 'Running', href: '/category/running-fitness', image: jomaImage('104129.100_1.jpg', 828), span: 'half' },
   { key: 'lifestyle', label: 'Lifestyle', href: '/category/lifestyle', image: jomaImage('100818.200_1.jpg', 828), span: 'half' },
   { key: 'footwear', label: 'Footwear', href: '/category/shoes', image: `${SITE}/_next/image?url=%2Fbrand%2Fhub-shoes.png&w=828&q=75`, span: 'half' },
-  { key: 'kids', label: 'Kids', href: '/menu/kids', image: jomaImage('500747.475_1.jpg', 1080), span: 'full', tone: 'light' },
+  { key: 'kids', label: 'Kids', href: '/menu/kids', image: jomaImage('500828.345_2.jpg', 1080), span: 'full', tone: 'light' },
 ];
 
 /** Banner photo for a category hub: the picture of the Home tile that opens it. */
-export function hubImage(slug: string): string | undefined {
-  return HOME_TILES.find((tile) => tile.href === `/category/${slug}`)?.image;
+export function hubImage(slug: string, tiles: HomeTile[] = HOME_TILES): string | undefined {
+  return tiles.find((tile) => tile.href === `/category/${slug}`)?.image;
 }
 
 export function categoryName(slug: string | null | undefined, language: 'en' | 'fr' = 'en'): string {
