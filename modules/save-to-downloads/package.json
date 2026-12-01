@@ -1,0 +1,15 @@
+{
+  "name": "save-to-downloads",
+  "version": "1.0.0",
+  "description": "Saves a file into the phone Downloads folder.",
+  "license": "MIT",
+  "author": "Rappi Sport",
+  "homepage": "https://www.rappisportshub.com",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

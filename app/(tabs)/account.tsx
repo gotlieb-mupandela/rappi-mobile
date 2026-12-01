@@ -282,10 +282,10 @@ export default function AccountScreen() {
 const useStyles = makeStyles(({ colors }) => ({
   content: { padding: space.screen, gap: 24, paddingBottom: 48 },
   pressed: { opacity: 0.8 },
-  guest: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: space.screen, paddingBottom: 64 },
-  guestTitle: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text },
-  guestText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
-  guestActions: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
+  guest: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.screen, paddingBottom: 72 },
+  guestTitle: { marginTop: 20, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text, textAlign: 'center' },
+  guestText: { marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
+  guestActions: { width: '100%', maxWidth: 420, gap: 12, marginTop: 28 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatarWrap: { position: 'relative' },
   avatarBadge: {

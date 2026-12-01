@@ -8,27 +8,33 @@ type Props = {
   sizes: ProductSize[];
   value?: string;
   onChange: (size: string) => void;
+  /** Optional longer label per size, e.g. "S25 · 8 pairs" for assortments. */
+  labels?: Record<string, string>;
 };
 
-export function SizePicker({ sizes, value, onChange }: Props) {
+export function SizePicker({ sizes, value, onChange, labels }: Props) {
   const styles = useStyles();
   return (
     <View style={styles.wrap}>
       {sizes.map((item) => {
         const soldOut = item.stock === 0;
         const selected = value === item.size;
+        const label = labels?.[item.size] ?? item.size;
         return (
           <Pressable
             key={item.size}
             disabled={soldOut}
             onPress={() => onChange(item.size)}
+            accessibilityRole="button"
+            accessibilityState={{ selected, disabled: soldOut }}
+            accessibilityLabel={label}
             style={({ pressed }) => [
               styles.chip,
               selected && styles.selected,
               soldOut && styles.sold,
               pressed && !soldOut && styles.pressed,
             ]}>
-            <Text style={[styles.label, selected && styles.selectedLabel, soldOut && styles.soldLabel]}>{item.size}</Text>
+            <Text style={[styles.label, selected && styles.selectedLabel, soldOut && styles.soldLabel]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -43,23 +49,28 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: 8,
   },
   chip: {
-    height: 36,
+    minHeight: 40,
+    minWidth: 48,
     paddingHorizontal: 14,
     borderRadius: radius.chip,
-    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selected: {
+    borderColor: colors.accentText,
     backgroundColor: colors.accentMuted,
   },
   sold: {
-    opacity: 0.6,
+    opacity: 0.5,
+    backgroundColor: colors.surface,
   },
   label: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: colors.muted,
+    color: colors.text,
   },
   selectedLabel: {
     fontFamily: fonts.bodyBold,

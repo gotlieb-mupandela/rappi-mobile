@@ -1,9 +1,16 @@
+import { Platform } from 'react-native';
+
 import { supabase } from '@/src/lib/supabase';
 
 export class ApiError extends Error {
   status: number;
   /** The response was the website's HTML page, i.e. the API route itself is not deployed. */
   routeMissing: boolean;
+  /** Machine code from a store JSON error, when the route sends one. */
+  code?: string;
+  /** Quote id returned with an email failure, so the same PDF can still be downloaded. */
+  quoteId?: string;
+  quoteToken?: string;
   constructor(message: string, status: number, routeMissing = false) {
     super(message);
     this.name = 'ApiError';
@@ -16,12 +23,18 @@ export function isRouteMissing(error: unknown): boolean {
   return error instanceof ApiError && error.routeMissing;
 }
 
-function apiBase(): string {
+function configuredStoreUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL ?? '';
   if (!url.trim()) {
     throw new ApiError('Store URL is not configured.', 0);
   }
   return url.replace(/\/$/, '');
+}
+
+function apiBase(): string {
+  // Browser dev traffic goes through the Metro /api proxy. The store does not allow cross-origin calls.
+  if (Platform.OS === 'web' && __DEV__) return '';
+  return configuredStoreUrl();
 }
 
 function looksLikeHtml(text: string): boolean {
@@ -59,11 +72,12 @@ type FetchOptions = {
   fallbackMessage?: string;
   timeoutMs?: number;
   cache?: RequestCache;
+  accept?: string;
 };
 
 async function rawFetch(path: string, options: FetchOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {
-    Accept: 'application/json',
+    Accept: options.accept ?? 'application/json',
   };
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -120,15 +134,24 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
     }
   }
 
-  const json = await readJson<T & { error?: string }>(response, fallback);
+  const json = await readJson<T & { error?: string; code?: string; id?: string; token?: string }>(response, fallback);
   if (!response.ok) {
-    throw new ApiError(typeof json.error === 'string' && json.error ? json.error : fallback, response.status);
+    const error = new ApiError(typeof json.error === 'string' && json.error ? json.error : fallback, response.status);
+    if (typeof json.code === 'string') error.code = json.code;
+    if (typeof json.id === 'string') error.quoteId = json.id;
+    if (typeof json.token === 'string') error.quoteToken = json.token;
+    throw error;
   }
   return json as T;
 }
 
+/** POST that leaves the body unread so the caller can save a PDF or read an error. */
+export function apiPost(path: string, body: unknown, accept: string): Promise<Response> {
+  return rawFetch(path, { method: 'POST', body, cache: 'no-store', accept }, null);
+}
+
 export function shopUrl(): string {
-  return apiBase();
+  return configuredStoreUrl();
 }
 
 export function isUnavailableStatus(error: unknown): boolean {

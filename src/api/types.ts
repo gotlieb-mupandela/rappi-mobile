@@ -5,26 +5,52 @@ export type ProductSize = {
   stock: number;
 };
 
+export type AssortmentSize = {
+  size: string;
+  /** Website label for the size row, e.g. "S25 · 8 pairs". */
+  label?: string | null;
+  pairCount?: number | null;
+};
+
+export type Assortment = {
+  label?: string | null;
+  labelFr?: string | null;
+  pairCount?: number | null;
+  isPack?: boolean;
+  /** Website title suffix, e.g. " · Pack of 25". */
+  titleSuffix?: string | null;
+  sizes?: AssortmentSize[] | null;
+};
+
 export type Product = {
-  id: string;
+  id?: string;
   code: string;
-  item: string;
-  title: string;
+  /** Supplier text from an older payload. Ignored. */
+  item?: string;
+  title?: string;
   name: string;
-  displayName: string;
+  displayName?: string;
   category: string;
   hubs?: string[];
-  subcategory: string;
-  gender: Gender;
+  subcategory?: string;
+  gender?: Gender;
   price: number;
-  unitPrice: number;
-  currency: 'NAD';
-  stockQty: number;
-  badge: 'new' | 'offer' | null;
-  sizeOptions: string[];
-  sizes: ProductSize[];
-  imageUrl: string;
-  images: string[];
+  unitPrice?: number;
+  currency?: 'NAD';
+  stockQty?: number;
+  badge?: 'new' | 'offer' | null;
+  sizeOptions?: string[];
+  sizes?: ProductSize[];
+  imageUrl?: string;
+  cardImage?: string | null;
+  images?: string[];
+  line?: string | null;
+  label?: string | null;
+  labelFr?: string | null;
+  packLabel?: string | null;
+  pairCount?: number | null;
+  isPack?: boolean;
+  assortment?: Assortment | null;
   description?: string;
   available?: boolean;
   sellAs?: 'pack' | 'assortment' | 'multipack';
@@ -113,10 +139,38 @@ export type CreatePaymentBody = {
   lines: CheckoutLine[];
 };
 
+export type CartPriceItem = {
+  code: string;
+  size: string;
+  qty: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+export type CartPrices = {
+  items: CartPriceItem[];
+  subtotal: number;
+  currency: string;
+};
+
+export type CheckoutQuote = {
+  items?: CartPriceItem[];
+  subtotal: number;
+  shipping: number;
+  vat: { rate: number; amount: number };
+  total: number;
+  currency: string;
+};
+
 export type CreatePaymentSuccess = {
   paymentUrl: string;
   companyRef: string;
   transToken: string;
+  subtotal?: number;
+  shipping?: number;
+  vat?: { rate: number; amount: number };
+  total?: number;
+  currency?: string;
 };
 
 export type ApiErrorBody = {

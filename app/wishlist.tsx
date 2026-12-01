@@ -248,7 +248,7 @@ function WishlistItem({
 
   const add = () => {
     if (!selected || selected.stock <= 0) return;
-    bag.add({ id: product.id, code: product.code, size: selected.size, name, imageUrl: product.imageUrl, price: product.price, qty: 1 });
+    bag.add({ id: product.id, code: product.code, size: selected.size, name, imageUrl: product.imageUrl ?? '', price: product.price, qty: 1 });
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     toast.show(oneSize ? 'Added to bag' : `Added to bag · Size ${selected.size}`, {
       icon: 'bag-check-outline',

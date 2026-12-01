@@ -6,6 +6,7 @@ import { fetchFolderCatalog } from '@/src/api/catalog';
 import type { CatalogPage, CatalogQuery, Product } from '@/src/api/types';
 import { ProductCard } from '@/src/components/ProductCard';
 import { Chip, EmptyState, ErrorState, SkeletonGrid } from '@/src/components/ui';
+import { sectionLine } from '@/src/lib/storefrontDoc';
 import { makeStyles } from '@/src/lib/theme';
 import { fonts, space } from '@/src/theme';
 
@@ -22,20 +23,14 @@ function titleCase(text: string): string {
     .join(' ');
 }
 
-/** "Aro reversible [7]" → "Aro Reversible". */
-export function lineName(item: string | undefined): string {
-  const name = (item ?? '').replace(/\s*\[\d+\]\s*$/, '').trim();
-  return name ? titleCase(name) : 'More';
-}
-
 /**
- * The website splits each page into sections: by product line when the folder is a single subcategory,
+ * The website splits each page into sections: by the public line when the folder is one group,
  * otherwise by subcategory in catalog order with "More" last.
  */
 export function sectionProducts(products: Product[], facets: CatalogPage['facets'] | undefined, byLine: boolean): Section[] {
   const sections = new Map<string, Section>();
   for (const product of products) {
-    const key = byLine ? lineName(product.item) : product.subcategory || 'general';
+    const key = byLine ? sectionLine(product) : product.subcategory || 'general';
     const title = byLine
       ? key
       : key === 'general'

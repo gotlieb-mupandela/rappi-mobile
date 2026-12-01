@@ -1,10 +1,11 @@
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import { supabase } from '@/src/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
-export const OAUTH_REDIRECT = 'rappisport://auth/callback';
+const OAUTH_REDIRECT = 'rappisport://auth/callback';
 
 function readParams(url: string): URLSearchParams {
   const params = new URLSearchParams();
@@ -16,8 +17,27 @@ function readParams(url: string): URLSearchParams {
   return params;
 }
 
-/** Resolves true once signed in, false if the user closed the browser. */
+function needsLatestBuild(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /ExpoCrypto|NitroGoogleSignin|TurboModule|HybridObject/i.test(message);
+}
+
+/** Resolves true once signed in, false if the user closed Google. */
 export async function signInWithGoogle(): Promise<boolean> {
+  if (Platform.OS === 'web') return signInWithGoogleWeb();
+  try {
+    const { signInWithGoogleNative } = await import('@/src/lib/googleSignInNative');
+    return await signInWithGoogleNative();
+  } catch (error) {
+    if (needsLatestBuild(error)) {
+      throw new Error('Google sign-in needs the latest app build. Use email for now.');
+    }
+    throw error;
+  }
+}
+
+/** Browser fallback for the Expo web target. Phones use the native account picker. */
+async function signInWithGoogleWeb(): Promise<boolean> {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: OAUTH_REDIRECT, skipBrowserRedirect: true },

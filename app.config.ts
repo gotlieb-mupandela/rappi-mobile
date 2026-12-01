@@ -5,6 +5,19 @@ import type { ExpoConfig } from 'expo/config';
 const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ?? (existsSync('./google-services.json') ? './google-services.json' : undefined);
 
+/** Reversed client id registered as an iOS URL scheme. An iOS client id is used when set. */
+function reversedGoogleScheme(clientId: string | undefined): string | undefined {
+  const trimmed = clientId?.trim() ?? '';
+  if (!trimmed.endsWith('.apps.googleusercontent.com')) return undefined;
+  const id = trimmed.slice(0, -'.apps.googleusercontent.com'.length);
+  if (!id) return undefined;
+  return `com.googleusercontent.apps.${id}`;
+}
+
+const googleIosUrlScheme =
+  reversedGoogleScheme(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID) ??
+  reversedGoogleScheme(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+
 const config: ExpoConfig = {
   name: 'Rappi Sport',
   slug: 'rappi-sport',
@@ -40,6 +53,19 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-font',
+    'expo-sharing',
+    [
+      // Release builds are shrunk and obfuscated with R8 (Play flags apps below 25% obfuscation).
+      'expo-build-properties',
+      {
+        android: {
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          // Nitro objects are created from C++/JNI, so R8 cannot see they are used.
+          extraProguardRules: '-keep class com.margelo.nitro.** { *; }\n-dontwarn com.margelo.nitro.**',
+        },
+      },
+    ],
     [
       'expo-notifications',
       {
@@ -73,5 +99,10 @@ const config: ExpoConfig = {
     },
   },
 };
+
+// Registers the iOS URL scheme. The ID token audience is the web client, set when sign-in runs.
+if (googleIosUrlScheme) {
+  config.plugins?.push(['react-native-nitro-google-signin', { iosUrlScheme: googleIosUrlScheme }]);
+}
 
 export default config;

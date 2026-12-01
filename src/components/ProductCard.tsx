@@ -7,6 +7,7 @@ import { RemoteImage } from '@/src/components/RemoteImage';
 import { PressableScale } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
+import { assortmentBadge, cardImageOf } from '@/src/lib/storefrontDoc';
 import { makeStyles } from '@/src/lib/theme';
 import { fonts, radius } from '@/src/theme';
 
@@ -18,8 +19,8 @@ type Badge = { label: string; tone: 'sold' | 'new' | 'offer' };
 
 function badgeFor(product: Product, labels: Record<Badge['tone'], string>): Badge | null {
   const sizes = product.sizes ?? [];
-  const sold = sizes.length > 0 ? sizes.every((size) => size.stock <= 0) : product.stockQty <= 0;
-  if (sold) return { label: labels.sold, tone: 'sold' };
+  const sold = sizes.length > 0 ? sizes.every((size) => size.stock <= 0) : product.stockQty != null && product.stockQty <= 0;
+  if (sold && sizes.length > 0) return { label: labels.sold, tone: 'sold' };
   if (product.badge === 'new') return { label: labels.new, tone: 'new' };
   if (product.badge === 'offer') return { label: labels.offer, tone: 'offer' };
   return null;
@@ -27,9 +28,11 @@ function badgeFor(product: Product, labels: Record<Badge['tone'], string>): Badg
 
 export function ProductCard({ product }: Props) {
   const styles = useStyles();
-  const { formatMoney, t } = useLocale();
+  const { formatMoney, market, t } = useLocale();
+  const language = market === 'eu' ? 'fr' : 'en';
   const name = product.displayName || product.name;
-  const badge = badgeFor(product, {
+  const pack = assortmentBadge(product, language);
+  const badge = pack ? { label: pack, tone: 'new' as const } : badgeFor(product, {
     sold: t('product.soldOut'),
     new: t('product.new'),
     offer: t('product.offer'),
@@ -46,7 +49,7 @@ export function ProductCard({ product }: Props) {
         style={styles.card}>
         <View style={styles.well}>
           <RemoteImage
-            uri={sizedImage(product.imageUrl, IMAGE_WIDTH.card)}
+            uri={sizedImage(cardImageOf(product), IMAGE_WIDTH.card)}
             style={[styles.image, badge?.tone === 'sold' && styles.soldImage]}
             contentFit="contain"
             cachePolicy="memory-disk"
@@ -64,6 +67,11 @@ export function ProductCard({ product }: Props) {
           <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">
             {name}
           </Text>
+          {product.line ? (
+            <Text style={styles.line} numberOfLines={1}>
+              {product.line}
+            </Text>
+          ) : null}
           <Text style={styles.price}>{formatMoney(product.price)}</Text>
         </View>
       </PressableScale>
@@ -120,10 +128,15 @@ const useStyles = makeStyles(({ colors }) => ({
     minHeight: 36,
     color: colors.text,
   },
+  line: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.muted,
+  },
   price: {
     fontFamily: fonts.bodyBold,
     fontSize: 15,
-    color: colors.text,
+    color: colors.accentText,
     fontVariant: ['tabular-nums'],
   },
 }));

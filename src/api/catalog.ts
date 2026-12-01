@@ -2,7 +2,21 @@ import { apiFetch, isRouteMissing } from '@/src/api/client';
 import type { CatalogPage, CatalogQuery, Folder, FoldersResponse, NavResponse, Product } from '@/src/api/types';
 
 export function visibleProduct(product: Product): boolean {
-  return product.available !== false && product.code !== 'DPO-TEST';
+  return product.available !== false && product.code !== 'DPO-TEST' && !!(product.cardImage || product.imageUrl);
+}
+
+export function normalizeProduct(product: Product): Product {
+  const assortment = product.assortment;
+  return {
+    ...product,
+    label: product.label ?? assortment?.label ?? null,
+    labelFr: product.labelFr ?? assortment?.labelFr ?? null,
+    isPack: product.isPack ?? assortment?.isPack ?? false,
+    pairCount: product.pairCount ?? assortment?.pairCount ?? null,
+    packLabel: product.packLabel ?? assortment?.label ?? null,
+    cardImage: product.cardImage || product.imageUrl,
+    line: product.line ?? null,
+  };
 }
 
 export function sizeFacets(sizes: CatalogPage['facets']['sizes']): { slug: string; name: string }[] {
@@ -29,7 +43,7 @@ export async function fetchCatalog(params: CatalogQuery): Promise<CatalogPage> {
   const page = await apiFetch<CatalogPage>(`/api/catalog?${queryString(params)}`);
   return {
     ...page,
-    products: (page.products ?? []).filter(visibleProduct),
+    products: (page.products ?? []).map(normalizeProduct).filter(visibleProduct),
   };
 }
 
@@ -45,16 +59,7 @@ export async function fetchFolderCatalog(params: CatalogQuery): Promise<CatalogP
 }
 
 export async function fetchNav(): Promise<NavResponse> {
-  try {
-    return await apiFetch<NavResponse>('/api/catalog/nav');
-  } catch (error) {
-    if (!isRouteMissing(error)) throw error;
-    // Same counts from the catalog facets while /api/catalog/nav is not deployed.
-    const page = await fetchCatalog({ pageSize: 1 });
-    const categoryCounts: Record<string, number> = {};
-    for (const facet of page.facets?.categories ?? []) categoryCounts[facet.slug] = facet.count;
-    return { taxonomy: {}, categoryCounts };
-  }
+  return apiFetch<NavResponse>('/api/catalog/nav');
 }
 
 /** Folder keys built from catalog `sub` facets while /api/catalog/folders is not deployed. */
@@ -134,7 +139,7 @@ export async function fetchHubTypes(cat: string): Promise<Folder[]> {
 }
 
 /** Folders shown inside a folder, organised the way the website organises them. */
-export async function fetchSiteFolders(cat: string, key?: string, audience?: string): Promise<Folder[]> {
+export async function fetchSiteFolders(cat: string, key?: string, _audience?: string): Promise<Folder[]> {
   if (!key || key === ALL_FOLDER) {
     const types = await fetchHubTypes(cat);
     const branch = TEAMWEAR_BRANCH[cat];
@@ -142,12 +147,7 @@ export async function fetchSiteFolders(cat: string, key?: string, audience?: str
     const teamwear = await fetchFolders('sportswear', branch);
     return [...types, ...teamwear.map((folder) => ({ ...folder, cat: 'sportswear' }))];
   }
-  const folders = await fetchFolders(cat, key);
-  if (folders.length > 0 || !isBaseGroup(key)) return folders;
-  const page = await fetchFolderCatalog({ ...folderProductQuery(cat, key, audience), pageSize: 1 });
-  const subs = (page.facets?.subs ?? []).filter((sub) => sub.count > 0);
-  if (subs.length < 2) return [];
-  return subs.map((sub) => ({ key: subFolderKey(sub.slug, key), name: sub.name, count: sub.count, hasChildren: false }));
+  return fetchFolders(cat, key);
 }
 
 export async function fetchFolders(cat: string, group?: string): Promise<Folder[]> {
@@ -160,10 +160,6 @@ export async function fetchFolders(cat: string, group?: string): Promise<Folder[
     return (data.folders ?? []).filter((folder) => folder.count > 0);
   } catch (error) {
     if (!isRouteMissing(error)) throw error;
-    if (group) return [];
-    const page = await fetchCatalog({ cat, pageSize: 1 });
-    return (page.facets?.subs ?? [])
-      .filter((sub) => sub.count > 0)
-      .map((sub) => ({ key: subFolderKey(sub.slug), name: sub.name, count: sub.count, hasChildren: false }));
+    return [];
   }
 }

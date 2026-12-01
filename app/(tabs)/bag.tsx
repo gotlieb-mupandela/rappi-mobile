@@ -1,11 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 
+import { fetchCartPrices } from '@/src/api/checkout';
+import { BagQuotationSheet } from '@/src/components/BagQuotationSheet';
 import { RemoteImage } from '@/src/components/RemoteImage';
-import { EmptyState, PrimaryButton, Screen, SkeletonList } from '@/src/components/ui';
+import { EmptyState, PrimaryButton, Screen, SecondaryButton, SkeletonList } from '@/src/components/ui';
 import { QtyStepper } from '@/src/components/QtyStepper';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
@@ -19,8 +22,16 @@ export default function BagScreen() {
   const { formatMoney, t } = useLocale();
   const { colors } = useTheme();
   const styles = useStyles();
-  const { lines, ready, synced, subtotal, setQty, remove, refresh } = useBag();
+  const { lines, ready, synced, setQty, remove, refresh } = useBag();
   const { session } = useAuth();
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const prices = useQuery({
+    queryKey: ['cart-prices', lines.map((line) => `${line.code}\t${line.size}\t${line.qty}`).join('\n')],
+    queryFn: () => fetchCartPrices(lines.map((line) => ({ code: line.code, size: line.size, qty: line.qty }))),
+    enabled: lines.length > 0,
+    staleTime: 0,
+  });
+  const priced = new Map((prices.data?.items ?? []).map((item) => [`${item.code}\t${item.size}`, item]));
 
   useFocusEffect(
     useCallback(() => {
@@ -48,7 +59,9 @@ export default function BagScreen() {
             data={lines}
             keyExtractor={(line) => `${line.code}-${line.size}`}
             contentContainerStyle={styles.list}
-            renderItem={({ item: line }) => (
+            renderItem={({ item: line }) => {
+              const quote = priced.get(`${line.code}\t${line.size}`);
+              return (
               <Swipeable
                 overshootRight={false}
                 renderRightActions={() => (
@@ -79,22 +92,30 @@ export default function BagScreen() {
                       {line.name}
                     </Text>
                     <Text style={styles.meta}>{line.size}</Text>
-                    <Text style={styles.total}>{formatMoney(line.price * line.qty)}</Text>
+                    {quote ? <Text style={styles.meta}>{formatMoney(quote.unitPrice)}</Text> : null}
+                    {quote ? <Text style={styles.total}>{formatMoney(quote.lineTotal)}</Text> : null}
                     <QtyStepper value={line.qty} onChange={(qty) => setQty(line.code, line.size, qty)} />
                   </View>
                 </View>
               </Swipeable>
-            )}
+              );
+            }}
           />
           <View style={styles.footer}>
             <View style={styles.subRow}>
               <Text style={styles.subLabel}>{t('bag.subtotal')}</Text>
-              <Text style={styles.subValue}>{formatMoney(subtotal)}</Text>
+              <Text style={styles.subValue}>{prices.data ? formatMoney(prices.data.subtotal) : prices.isError ? '—' : '…'}</Text>
             </View>
             <PrimaryButton label={t('bag.checkout')} onPress={checkout} />
+            <SecondaryButton label={t('bag.quotation')} onPress={() => setQuoteOpen(true)} />
           </View>
         </View>
       )}
+      <BagQuotationSheet
+        visible={quoteOpen && lines.length > 0}
+        lines={lines.map((line) => ({ code: line.code, size: line.size, qty: line.qty }))}
+        onClose={() => setQuoteOpen(false)}
+      />
     </Screen>
   );
 }

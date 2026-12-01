@@ -14,7 +14,7 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +25,7 @@ import type { Market } from '@/src/i18n/market';
 
 import { AuthProvider } from '@/src/lib/auth';
 import { BagProvider } from '@/src/lib/bag';
+import { WEB_MAX_WIDTH, useContentWidth } from '@/src/lib/layout';
 import { OfflineProvider } from '@/src/lib/offline';
 import { PendingPaymentProvider } from '@/src/lib/pendingPayment';
 import { listenForPushOpens } from '@/src/lib/push';
@@ -74,7 +75,6 @@ const PERSISTED_QUERIES = new Set([
   'hub-overview',
   'hub-types',
   'hub-athlete',
-  'storefront',
 ]);
 
 const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'rappi-query-cache', throttleTime: 2_000 });
@@ -88,11 +88,35 @@ function AboveTabBar({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** On web, keep the phone layout as a centred column instead of stretching tiles across a desktop window. */
+function WebFrame({ children }: { children: React.ReactNode }) {
+  const { width } = useWindowDimensions();
+  if (useContentWidth() === width) return <>{children}</>;
+  return (
+    <View style={frame.backdrop}>
+      <View style={frame.column}>{children}</View>
+    </View>
+  );
+}
+
+const frame = StyleSheet.create({
+  backdrop: { flex: 1, alignItems: 'center', backgroundColor: colors.surface },
+  column: {
+    flex: 1,
+    width: '100%',
+    maxWidth: WEB_MAX_WIDTH,
+    backgroundColor: colors.bg,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+});
+
 function AppShell({ reduceMotion }: { reduceMotion: boolean }) {
   // Opening an order navigates, so this must run after the Stack below has mounted.
   useEffect(() => listenForPushOpens(), []);
   return (
-    <>
+    <WebFrame>
       <StatusBar style="dark" />
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <AboveTabBar>
@@ -109,7 +133,7 @@ function AppShell({ reduceMotion }: { reduceMotion: boolean }) {
         </AboveTabBar>
         <TabBar />
       </View>
-    </>
+    </WebFrame>
   );
 }
 

@@ -2,7 +2,30 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { apiFetch } from '@/src/api/client';
-import type { CreatePaymentBody, CreatePaymentSuccess } from '@/src/api/types';
+import type { CartPrices, CheckoutQuote, CreatePaymentBody, CreatePaymentSuccess, ShippingMethod } from '@/src/api/types';
+import { priceLines } from '@/src/lib/storefrontDoc';
+
+export async function fetchCartPrices(lines: { code: string; size: string; qty: number }[]): Promise<CartPrices> {
+  return apiFetch<CartPrices>('/api/cart/prices', {
+    method: 'POST',
+    body: { lines: priceLines(lines) },
+    cache: 'no-store',
+    fallbackMessage: "Can't load the shop",
+  });
+}
+
+export async function fetchCheckoutQuote(body: {
+  lines: { code: string; size: string; qty: number }[];
+  shippingMethod: ShippingMethod;
+  country: string;
+}): Promise<CheckoutQuote> {
+  return apiFetch<CheckoutQuote>('/api/checkout/quote', {
+    method: 'POST',
+    body: { lines: priceLines(body.lines), shippingMethod: body.shippingMethod, country: body.country },
+    cache: 'no-store',
+    fallbackMessage: "Can't load the shop",
+  });
+}
 
 export async function createPayment(body: CreatePaymentBody): Promise<CreatePaymentSuccess> {
   return apiFetch<CreatePaymentSuccess>('/api/payments/dpo/create', {

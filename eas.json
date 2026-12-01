@@ -13,7 +13,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://www.rappisportshub.com",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wzmzwerzbyudcvoiiege.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "356776866460-r459582u9qpm06ld1q9qro8ucmgf06j3.apps.googleusercontent.com"
       }
     },
     "preview": {
@@ -24,7 +25,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://www.rappisportshub.com",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wzmzwerzbyudcvoiiege.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "356776866460-r459582u9qpm06ld1q9qro8ucmgf06j3.apps.googleusercontent.com"
       }
     },
     "production": {
@@ -35,7 +37,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://www.rappisportshub.com",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wzmzwerzbyudcvoiiege.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6bXp3ZXJ6Ynl1ZGN2b2lpZWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NjA2NjksImV4cCI6MjEwNDMzNjY2OX0.MUWnAPv3_Gcb4sOrre0SyKlLa-D3T_S9jNyGM993KYo",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "356776866460-r459582u9qpm06ld1q9qro8ucmgf06j3.apps.googleusercontent.com"
       }
     },
     "production-apk": {

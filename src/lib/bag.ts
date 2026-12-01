@@ -102,7 +102,6 @@ type BagContextValue = {
   /** True when the bag is saved to the signed-in account. */
   synced: boolean;
   totalQty: number;
-  subtotal: number;
   add: (line: Omit<BagLine, 'qty' | 'id'> & { qty?: number; id?: string }) => void;
   setQty: (code: string, size: string, qty: number) => void;
   remove: (code: string, size: string) => void;
@@ -249,7 +248,6 @@ export function BagProvider({ children }: { children: ReactNode }) {
       ready: loaded,
       synced: !!state.owner,
       totalQty: state.lines.reduce((sum, item) => sum + item.qty, 0),
-      subtotal: state.lines.reduce((sum, item) => sum + item.price * item.qty, 0),
       add,
       setQty,
       remove,

@@ -1,12 +1,12 @@
 import { ApiError, apiFetch, isRouteMissing } from '@/src/api/client';
-import { fetchCatalog, visibleProduct } from '@/src/api/catalog';
+import { fetchCatalog, normalizeProduct, visibleProduct } from '@/src/api/catalog';
 import type { Product } from '@/src/api/types';
 
 const GONE = 'This product is no longer available.';
 
 export async function fetchProduct(code: string): Promise<Product> {
   try {
-    const product = await apiFetch<Product>(`/api/products/${encodeURIComponent(code)}`, { fallbackMessage: GONE });
+    const product = normalizeProduct(await apiFetch<Product>(`/api/products/${encodeURIComponent(code)}`, { fallbackMessage: GONE }));
     if (!visibleProduct(product)) throw new ApiError(GONE, 404);
     return product;
   } catch (error) {

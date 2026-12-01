@@ -1,10 +1,11 @@
 import { apiFetch } from '@/src/api/client';
 import type { ProductSize, StockResponse } from '@/src/api/types';
+import { stockQuery } from '@/src/lib/storefrontDoc';
 
 export async function fetchStock(codes: string[]): Promise<StockResponse> {
-  const unique = codes.filter(Boolean).slice(0, 50);
-  if (unique.length === 0) return { stock: {} };
-  return apiFetch<StockResponse>(`/api/stock?codes=${unique.map(encodeURIComponent).join(',')}`, {
+  const query = stockQuery(codes);
+  if (!query) return { stock: {} };
+  return apiFetch<StockResponse>(`/api/stock?${query}`, {
     fallbackMessage: 'Stock is unavailable.',
     cache: 'no-store',
   });

@@ -1,14 +1,13 @@
-import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WishlistNavButton } from '@/src/components/HeartButton';
 import { RemoteImage } from '@/src/components/RemoteImage';
-import { Screen } from '@/src/components/ui';
+import { ErrorState, Screen, SkeletonBlock } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
-import { categoryName } from '@/src/lib/categories';
 import { tapHaptic } from '@/src/lib/haptics';
-import { IMAGE_WIDTH } from '@/src/lib/images';
-import { menuImage } from '@/src/lib/menus';
+import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
+import { openStoreNode } from '@/src/lib/openStorefront';
+import { localText, tileSpan } from '@/src/lib/storefrontDoc';
 import { useStorefront } from '@/src/lib/storefront';
 import { makeStyles } from '@/src/lib/theme';
 import { fonts, space } from '@/src/theme';
@@ -17,54 +16,63 @@ const SCRIM_STEPS = [55, 48, 42, 36, 31, 26, 22, 18, 14, 10] as const;
 
 export default function HomeScreen() {
   const { market, t } = useLocale();
-  const { homeTiles } = useStorefront();
+  const { doc, homeTiles, isPending, isError, refetch } = useStorefront();
   const styles = useStyles();
   const language = market === 'eu' ? 'fr' : 'en';
-  const tileLabel = (key: string, fallback: string) => {
-    if (key === 'teamwear') return t('home.teamwear');
-    if (key === 'running') return t('home.running');
-    if (key === 'footwear') return t('home.footwear');
-    if (key === 'kids') return t('common.kids');
-    return categoryName(key, language) || fallback;
-  };
+
   return (
     <Screen wordmark right={<WishlistNavButton />}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.grid}>
-          {homeTiles.map((tile) => {
-            const light = tile.tone === 'light';
-            const label = tileLabel(tile.key, tile.label);
-            return (
-              <Pressable
-                key={tile.key}
-                accessibilityRole="button"
-                accessibilityLabel={t('home.shop', { name: label })}
-                onPress={() => {
-                  tapHaptic();
-                  router.push(tile.href as never);
-                }}
-                style={({ pressed }) => [
-                  styles.tile,
-                  tile.span === 'full' ? styles.full : styles.half,
-                  light && styles.tileLight,
-                  pressed && styles.tilePressed,
-                ]}>
-                <RemoteImage uri={menuImage(tile.image, IMAGE_WIDTH.full)} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={250} />
-                {light
-                  ? null
-                  : SCRIM_STEPS.map((height) => (
-                      <View key={height} pointerEvents="none" style={[styles.scrim, { height: `${height}%` }]} />
-                    ))}
-                <View pointerEvents="none" style={light ? styles.labelCentre : styles.labelBottom}>
-                  <Text style={[styles.label, light && styles.labelDark]} numberOfLines={1}>
-                    {label}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
+      {isPending ? (
+        <View style={styles.content}>
+          <SkeletonBlock style={styles.full} />
         </View>
-      </ScrollView>
+      ) : isError || !doc ? (
+        <ErrorState message="Can't load the shop" onRetry={() => void refetch()} />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.grid}>
+            {homeTiles.map((tile) => {
+              const light = tile.tone === 'light';
+              const label = localText(tile.title, language);
+              const span = tileSpan(tile);
+              return (
+                <Pressable
+                  key={tile.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.shop', { name: label })}
+                  onPress={() => {
+                    tapHaptic();
+                    openStoreNode(doc, tile, language);
+                  }}
+                  style={({ pressed }) => [
+                    styles.tile,
+                    span === 'full' ? styles.full : styles.half,
+                    light && styles.tileLight,
+                    pressed && styles.tilePressed,
+                  ]}>
+                  <RemoteImage
+                    uri={sizedImage(tile.image ?? undefined, IMAGE_WIDTH.full)}
+                    style={styles.fill}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={250}
+                  />
+                  {light
+                    ? null
+                    : SCRIM_STEPS.map((height) => (
+                        <View key={height} pointerEvents="none" style={[styles.scrim, { height: `${height}%` }]} />
+                      ))}
+                  <View pointerEvents="none" style={light ? styles.labelCentre : styles.labelBottom}>
+                    <Text style={[styles.label, light && styles.labelDark]} numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
+      )}
     </Screen>
   );
 }

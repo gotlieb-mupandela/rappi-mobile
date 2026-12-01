@@ -48,33 +48,6 @@ export const PRIMARY_CATEGORY_ORDER = [
   'swimming',
 ] as const;
 
-const SITE = 'https://www.rappisportshub.com';
-const jomaImage = (file: string, width: number) =>
-  `https://wsrv.nl/?url=${encodeURIComponent(`https://www.joma-sport.com/on/demandware.static/-/Sites-joma-masterCatalog/default/images/medium/${file}`)}&w=${width}&output=webp&q=75`;
-
-export type HomeTile = {
-  key: string;
-  label: string;
-  href: string;
-  image: string;
-  span: 'full' | 'half';
-  tone?: 'light';
-};
-
-export const HOME_TILES: HomeTile[] = [
-  { key: 'teamwear', label: 'Teamwear', href: '/menu/teamwear', image: `${SITE}/_next/image?url=%2Fbrand%2Fhub-teampro-2026.webp&w=1080&q=75`, span: 'full' },
-  { key: 'sportswear', label: 'Sportswear', href: '/category/sportswear', image: `${SITE}/_next/image?url=%2Fbrand%2Fhub-sportswear.png%3Fv%3D5&w=828&q=75`, span: 'half' },
-  { key: 'running', label: 'Running', href: '/category/running-fitness', image: jomaImage('104129.100_1.jpg', 828), span: 'half' },
-  { key: 'lifestyle', label: 'Lifestyle', href: '/category/lifestyle', image: jomaImage('100818.200_1.jpg', 828), span: 'half' },
-  { key: 'footwear', label: 'Footwear', href: '/category/shoes', image: `${SITE}/_next/image?url=%2Fbrand%2Fhub-shoes.png&w=828&q=75`, span: 'half' },
-  { key: 'kids', label: 'Kids', href: '/menu/kids', image: jomaImage('500828.345_2.jpg', 1080), span: 'full', tone: 'light' },
-];
-
-/** Banner photo for a category hub: the picture of the Home tile that opens it. */
-export function hubImage(slug: string, tiles: HomeTile[] = HOME_TILES): string | undefined {
-  return tiles.find((tile) => tile.href === `/category/${slug}`)?.image;
-}
-
 export function categoryName(slug: string | null | undefined, language: 'en' | 'fr' = 'en'): string {
   if (!slug) return '';
   const names = language === 'fr' ? CATEGORY_NAMES_FR : CATEGORY_NAMES;

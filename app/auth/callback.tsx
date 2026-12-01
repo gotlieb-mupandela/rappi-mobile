@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { useTheme } from '@/src/lib/theme';
 
-/** Android also routes the OAuth redirect here; the login screen finishes the sign-in. */
+/** Closes a leftover auth link. Google sign-in finishes on the login screen. */
 export default function OAuthCallbackScreen() {
   const { colors } = useTheme();
   useEffect(() => {

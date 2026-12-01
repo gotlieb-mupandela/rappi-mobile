@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isUnavailableStatus } from '@/src/api/client';
@@ -17,7 +17,20 @@ import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useBag } from '@/src/lib/bag';
 import { categoryName } from '@/src/lib/categories';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
-import { defaultSize, isAvailable, isOneSize, isPack, isSoldOut, productSizes, stockLine } from '@/src/lib/sizes';
+import { useContentWidth } from '@/src/lib/layout';
+import { assortmentBadge, cardImageOf, localText } from '@/src/lib/storefrontDoc';
+import { useStorefront } from '@/src/lib/storefront';
+import {
+  assortmentSizeLabels,
+  defaultSize,
+  isAvailable,
+  isOneSize,
+  isPack,
+  isSoldOut,
+  packNoteLabel,
+  productSizes,
+  stockLine,
+} from '@/src/lib/sizes';
 import { useToast } from '@/src/lib/toast';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { useWishlist, useWishlistActions } from '@/src/lib/wishlist';
@@ -36,10 +49,12 @@ export default function ProductScreen() {
       return raw;
     }
   }, [raw]);
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const bag = useBag();
+  const { byCode, byKey } = useStorefront();
+  const stored = byCode.get(code);
   const wishlist = useWishlist();
   const { removeWithUndo } = useWishlistActions();
   const [index, setIndex] = useState(0);
@@ -68,13 +83,19 @@ export default function ProductScreen() {
     }, [refetchStock]),
   );
 
-  const gone = isUnavailableStatus(product.error) || (product.data != null && !isAvailable(product.data, stock.data));
+  const gone = stored
+    ? stock.data?.stock?.[code]?.available === false
+    : isUnavailableStatus(product.error) || (product.data != null && !isAvailable(product.data, stock.data));
   const { learnIds } = wishlist;
   useEffect(() => {
     if (product.data?.id) learnIds({ [product.data.code]: product.data.id });
   }, [learnIds, product.data]);
 
-  const sizes = useMemo(() => (product.data ? productSizes(product.data, stock.data) : []), [product.data, stock.data]);
+  const sizes = useMemo(() => {
+    const live = stock.data?.stock?.[code]?.sizes;
+    if (live && live.length > 0) return live;
+    return product.data ? productSizes(product.data, stock.data) : [];
+  }, [code, product.data, stock.data]);
   const oneSize = isOneSize(sizes);
 
   useEffect(() => {
@@ -82,7 +103,8 @@ export default function ProductScreen() {
   }, [sizes]);
 
   const selected = sizes.find((item) => item.size === size);
-  const soldOut = isSoldOut(sizes);
+  const stockPending = !stock.data && (stock.isPending || stock.isFetching);
+  const soldOut = !stockPending && isSoldOut(sizes);
   const stockCount = selected ? selected.stock : sizes.reduce((sum, item) => sum + Math.max(0, item.stock), 0);
   const maxQty = Math.max(1, Math.min(99, selected?.stock ?? 99));
 
@@ -91,22 +113,25 @@ export default function ProductScreen() {
   }, [maxQty]);
 
   const images = useMemo(() => {
-    const list = [...new Set(product.data?.images?.filter(Boolean) ?? [])];
+    const fromStore = stored?.images?.filter(Boolean) ?? [];
+    const fromCatalog = product.data?.images?.filter(Boolean) ?? [];
+    const list = [...new Set((fromStore.length ? fromStore : fromCatalog))];
     if (list.length > 0) return list;
-    return product.data?.imageUrl ? [product.data.imageUrl] : [];
-  }, [product.data]);
+    const cover = cardImageOf({ cardImage: stored?.cardImage, imageUrl: product.data?.imageUrl });
+    return cover ? [cover] : [];
+  }, [product.data, stored]);
 
-  const canAdd = !!product.data && !gone && !soldOut && !!selected && selected.stock > 0;
+  const canAdd = !!(product.data || stored) && !gone && !soldOut && !!selected && selected.stock > 0;
 
   const add = () => {
-    if (!product.data || !selected || !canAdd) return;
+    if ((!product.data && !stored) || !selected || !canAdd) return;
     bag.add({
-      id: product.data.id,
-      code: product.data.code,
+      id: product.data?.id,
+      code,
       size: selected.size,
-      name: product.data.displayName || product.data.name,
-      imageUrl: product.data.imageUrl,
-      price: product.data.price,
+      name: stored?.name || product.data?.displayName || product.data?.name || code,
+      imageUrl: cardImageOf({ cardImage: stored?.cardImage, imageUrl: product.data?.imageUrl }) ?? '',
+      price: stored?.price ?? product.data?.price ?? 0,
       qty,
     });
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -114,13 +139,26 @@ export default function ProductScreen() {
   };
 
   const line = stockLine(soldOut ? 0 : stockCount);
-  const pack = product.data ? isPack(product.data) : false;
+  const pack = stored?.isPack || (product.data ? isPack(product.data) : false);
   const saved = wishlist.has(code);
-  const name = product.data ? product.data.displayName || product.data.name : undefined;
+  const name = stored?.name || (product.data ? product.data.displayName || product.data.name : undefined);
+  const packLabel = stored
+    ? assortmentBadge(stored, language)
+    : product.data
+      ? assortmentBadge(product.data, language)
+      : null;
+  const lineName = stored?.line || product.data?.line;
+  const categoryTitle = stored ? localText(byKey.get(stored.category)?.title, language) || categoryName(stored.category, language) : product.data ? categoryName(product.data.category, language) : t('product.product');
+  const unitPrice = stored?.price ?? product.data?.price;
+  const sizeLabels = product.data ? assortmentSizeLabels(product.data) : {};
+  // Same sentence as the website product page; the generic line only when the pack is not described.
+  const noteLabel = product.data ? packNoteLabel(product.data, language) : stored ? packNoteLabel(stored, language) : null;
+  const packNote = pack ? (noteLabel ? t('product.packNote', { label: noteLabel }) : t('product.packNoteGeneric')) : null;
+  const needsSize = !soldOut && !oneSize && sizes.length > 1 && !selected;
 
   return (
     <Screen
-      title={product.data ? categoryName(product.data.category, language) : t('product.product')}
+      title={categoryTitle}
       back
       right={gone && !saved ? null : <HeartButton code={code} id={product.data?.id} name={name} />}>
       {gone ? (
@@ -130,15 +168,15 @@ export default function ProductScreen() {
           action={saved ? 'Remove from wishlist' : 'Browse shop'}
           onPress={saved ? () => removeWithUndo(code) : () => router.navigate('/(tabs)/shop')}
         />
-      ) : product.isError ? (
+      ) : product.isError && !stored ? (
         <ErrorState message="Can't load the shop" onRetry={() => product.refetch()} />
-      ) : product.isPending ? (
+      ) : product.isPending && !stored ? (
         <View>
           <View style={[styles.skelImage, { width, height: width }]} />
           <View style={styles.skelLine} />
           <View style={[styles.skelLine, styles.skelShort]} />
         </View>
-      ) : product.data ? (
+      ) : product.data || stored ? (
         <>
           <ScrollView contentContainerStyle={styles.body}>
             <View style={styles.gallery}>
@@ -174,22 +212,31 @@ export default function ProductScreen() {
                 </View>
               ) : null}
             </View>
-            <Text style={styles.eyebrow}>{categoryName(product.data.category, language)}</Text>
-            <Text style={styles.title}>
-              {product.data.displayName || product.data.name}
-              {pack ? ' · Pack' : ''}
+            <Text style={styles.eyebrow}>{lineName || categoryTitle}</Text>
+            <Text style={styles.title}>{name}</Text>
+            <Text style={styles.code} selectable>
+              {code}
             </Text>
-            <Text style={styles.price}>{formatMoney(product.data.price)}</Text>
-            {pack ? <Text style={styles.note}>Sold as a pack. Sizes inside may be mixed.</Text> : null}
-            {product.data.packSize ? <Text style={styles.note}>Pack of {product.data.packSize}</Text> : null}
+            <View style={styles.priceRow}>
+              {unitPrice != null ? <Text style={styles.price}>{formatMoney(unitPrice)}</Text> : null}
+              {packLabel ? (
+                <View style={styles.pill}>
+                  <Text style={styles.pillText}>{packLabel}</Text>
+                </View>
+              ) : null}
+            </View>
+            {packNote ? <Text style={styles.note}>{packNote}</Text> : null}
             {!oneSize && sizes.length > 0 ? (
               <View style={styles.sizeBlock}>
-                <Text style={styles.sizeLabel}>SIZE</Text>
-                <SizePicker sizes={sizes} value={size} onChange={setSize} />
+                <View style={styles.sizeHeader}>
+                  <Text style={styles.sizeLabel}>{t('common.size').toUpperCase()}</Text>
+                  {needsSize ? <Text style={styles.sizeHint}>{t('product.selectSize')}</Text> : null}
+                </View>
+                <SizePicker sizes={sizes} value={size} onChange={setSize} labels={sizeLabels} />
               </View>
             ) : null}
             <Text style={[styles.stock, { color: colors[line.tone] }]}>{line.text}</Text>
-            {product.data.description ? <Text style={styles.desc}>{product.data.description}</Text> : null}
+            {product.data?.description ? <Text style={styles.desc}>{product.data.description}</Text> : null}
           </ScrollView>
           <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             {!soldOut ? <QtyStepper value={qty} max={maxQty} onChange={setQty} /> : null}
@@ -226,23 +273,51 @@ const useStyles = makeStyles(({ colors }) => ({
     lineHeight: 28,
     color: colors.text,
   },
-  price: {
+  code: {
     paddingHorizontal: space.screen,
-    marginTop: 8,
+    marginTop: 4,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: colors.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: space.screen,
+    marginTop: 10,
+  },
+  price: {
     fontFamily: fonts.bodyBold,
-    fontSize: 20,
+    fontSize: 22,
     color: colors.accentText,
     fontVariant: ['tabular-nums'],
   },
-  note: { paddingHorizontal: space.screen, marginTop: 8, fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  pill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+  },
+  pillText: {
+    fontFamily: fonts.displayBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.onAccent,
+  },
+  note: { paddingHorizontal: space.screen, marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
   sizeBlock: { paddingHorizontal: space.screen, marginTop: 20 },
+  sizeHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },
   sizeLabel: {
-    marginBottom: 8,
     fontFamily: fonts.display,
     fontSize: 12,
     letterSpacing: 0.6,
     color: colors.muted,
   },
+  sizeHint: { fontFamily: fonts.body, fontSize: 12, color: colors.warn },
   stock: { paddingHorizontal: space.screen, marginTop: 12, fontFamily: fonts.body, fontSize: 13 },
   desc: { paddingHorizontal: space.screen, marginTop: 16, fontFamily: fonts.body, fontSize: 15, color: colors.text, lineHeight: 22 },
   bar: {

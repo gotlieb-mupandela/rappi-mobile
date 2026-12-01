@@ -4,37 +4,32 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError, isNetworkError, NETWORK_MESSAGE } from '@/src/api/client';
-import { createPayment, openPaymentPage, waitForPaidPayment } from '@/src/api/checkout';
-import type { ShippingMethod } from '@/src/api/types';
+import { createPayment, fetchCheckoutQuote, openPaymentPage, waitForPaidPayment } from '@/src/api/checkout';
+import type { CheckoutQuote, ShippingMethod } from '@/src/api/types';
 import { ActionSheet } from '@/src/components/settings';
 import { EmptyState, FormScroll, LabeledField, PrimaryButton, Screen, SecondaryButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
 import { useBag } from '@/src/lib/bag';
-import { vatOn } from '@/src/lib/money';
 import { openLogin } from '@/src/lib/navigation';
+import { localText } from '@/src/lib/storefrontDoc';
+import { useStorefront } from '@/src/lib/storefront';
 import { fetchProfile, latestOrderId, waitForNewOrder } from '@/src/lib/orders';
 import { usePendingPayment } from '@/src/lib/pendingPayment';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius } from '@/src/theme';
 
-const SHIPPING: { id: ShippingMethod; labelKey: string; cost: number }[] = [
-  { id: 'standard', labelKey: 'checkout.standard', cost: 100 },
-  { id: 'express', labelKey: 'checkout.express', cost: 150 },
-  { id: 'pickup', labelKey: 'checkout.pickup', cost: 0 },
+const FALLBACK_SHIPPING: { key: ShippingMethod; labelKey: 'checkout.standard' | 'checkout.express' | 'checkout.pickup' }[] = [
+  { key: 'standard', labelKey: 'checkout.standard' },
+  { key: 'express', labelKey: 'checkout.express' },
+  { key: 'pickup', labelKey: 'checkout.pickup' },
 ];
 
-const COUNTRIES = [
-  ['Namibia', 15], ['South Africa', 15], ['Botswana', 14], ['France', 20], ['Belgium', 21],
-  ['Luxembourg', 17], ['Germany', 19], ['Netherlands', 21], ['Spain', 21], ['Italy', 22],
-  ['Portugal', 23], ['Austria', 20], ['Ireland', 23], ['Finland', 25.5], ['Sweden', 25],
-  ['Denmark', 25], ['Greece', 24], ['Poland', 23], ['Czechia', 21], ['Slovakia', 23],
-  ['Slovenia', 22], ['Croatia', 25], ['Hungary', 27], ['Romania', 21], ['Bulgaria', 20],
-  ['Estonia', 24], ['Latvia', 21], ['Lithuania', 21], ['Malta', 18], ['Cyprus', 19],
-  ['United Kingdom', 20], ['Switzerland', 8.1],
-] as const;
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isShippingMethod(value: string): value is ShippingMethod {
+  return value === 'standard' || value === 'express' || value === 'pickup';
+}
 
 export default function CheckoutScreen() {
   const { market, formatMoney, t } = useLocale();
@@ -42,7 +37,14 @@ export default function CheckoutScreen() {
   const { sectionLabel } = useTheme();
   const styles = useStyles();
   const bag = useBag();
+  const { doc } = useStorefront();
+  const language = market === 'eu' ? 'fr' : 'en';
   const payments = usePendingPayment();
+  const shippingOptions = doc?.checkout.shipping ?? [];
+  const countries = useMemo(
+    () => [...(doc?.checkout.countries ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [doc],
+  );
   const profile = useQuery({
     queryKey: ['profile', session?.user.id],
     enabled: !!session?.user.id,
@@ -59,7 +61,9 @@ export default function CheckoutScreen() {
   const [countryOpen, setCountryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [charged, setCharged] = useState<CheckoutQuote | null>(null);
   const prefilled = useRef(false);
+  const linesKey = bag.lines.map((line) => `${line.code}\t${line.size}\t${line.qty}`).join('\n');
 
   useEffect(() => {
     if (ready && !session) {
@@ -76,17 +80,38 @@ export default function CheckoutScreen() {
     setEmail((current) => current || profile.data?.email || session.user.email || '');
   }, [profile.data, profile.isPending, session]);
 
-  const shippingCost = SHIPPING.find((item) => item.id === shipping)?.cost ?? 100;
-  const vatRate = COUNTRIES.find(([name]) => name === country)?.[1] ?? 15;
-  const vat = vatOn(bag.subtotal + shippingCost, vatRate);
-  const total = bag.subtotal + shippingCost + vat;
+  useEffect(() => {
+    if (!countries.length) return;
+    setCountry((current) =>
+      countries.some((item) => item.name === current)
+        ? current
+        : (countries.find((item) => item.name === (market === 'eu' ? 'France' : 'Namibia'))?.name ?? countries[0].name),
+    );
+  }, [countries, market]);
+
+  useEffect(() => {
+    setCharged(null);
+  }, [country, linesKey, shipping]);
+
+  const quote = useQuery({
+    queryKey: ['checkout-quote', linesKey, shipping, country],
+    queryFn: () =>
+      fetchCheckoutQuote({
+        lines: bag.lines.map((line) => ({ code: line.code, size: line.size, qty: line.qty })),
+        shippingMethod: shipping,
+        country,
+      }),
+    enabled: bag.lines.length > 0 && !!country,
+    staleTime: 0,
+  });
+  const shown = charged ?? quote.data;
   const pickup = shipping === 'pickup';
 
   const canPay = useMemo(() => {
     if (!name.trim() || !EMAIL.test(email.trim()) || !phone.trim()) return false;
     if (!pickup && (!address.trim() || !city.trim())) return false;
-    return bag.lines.length > 0;
-  }, [address, bag.lines.length, city, email, name, phone, pickup]);
+    return bag.lines.length > 0 && !!shown && !quote.isFetching;
+  }, [address, bag.lines.length, city, email, name, phone, pickup, quote.isFetching, shown]);
 
   const pay = async () => {
     if (!session) {
@@ -117,6 +142,15 @@ export default function CheckoutScreen() {
         lines: bag.lines.map((line) => ({ code: line.code, size: line.size, qty: line.qty })),
       });
       if (!payment?.paymentUrl) throw new ApiError("Payment couldn't be started. Try again.", 500);
+      if (typeof payment.total === 'number' && typeof payment.subtotal === 'number' && payment.vat && typeof payment.shipping === 'number') {
+        setCharged({
+          subtotal: payment.subtotal,
+          shipping: payment.shipping,
+          vat: payment.vat,
+          total: payment.total,
+          currency: payment.currency ?? 'NAD',
+        });
+      }
     } catch (err) {
       setBusy(null);
       if (err instanceof ApiError && err.status === 401) {
@@ -233,20 +267,22 @@ export default function CheckoutScreen() {
 
         <Text style={[sectionLabel, styles.block]}>{t('checkout.delivery').toUpperCase()}</Text>
         <View style={styles.section}>
-          {SHIPPING.map((item) => {
-            const selected = shipping === item.id;
+          {(shippingOptions.length ? shippingOptions : FALLBACK_SHIPPING).map((item) => {
+            if (!isShippingMethod(item.key)) return null;
+            const method = item.key;
+            const selected = shipping === method;
+            const label = 'title' in item ? localText(item.title, language) : t(item.labelKey);
             return (
               <Pressable
-                key={item.id}
+                key={method}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                onPress={() => setShipping(item.id)}
+                onPress={() => setShipping(method)}
                 style={({ pressed }) => [styles.ship, selected && styles.shipOn, pressed && styles.pressed]}>
                 <View style={styles.shipCopy}>
                   <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
-                  <Text style={styles.shipLabel}>{t(item.labelKey)}</Text>
+                  <Text style={styles.shipLabel}>{label}</Text>
                 </View>
-                <Text style={styles.shipCost}>{formatMoney(item.cost)}</Text>
               </Pressable>
             );
           })}
@@ -283,11 +319,17 @@ export default function CheckoutScreen() {
 
         <Text style={[sectionLabel, styles.block]}>{t('checkout.summary').toUpperCase()}</Text>
         <View style={styles.section}>
-          <Row label={t('checkout.merchandise')} value={formatMoney(bag.subtotal)} />
-          <Row label={t('checkout.shipping')} value={formatMoney(shippingCost)} />
-          <Row label={t('checkout.vat', { rate: vatRate })} value={formatMoney(vat)} />
-          <View style={styles.divider} />
-          <Row label={t('checkout.total')} value={formatMoney(total)} bold />
+          {shown ? (
+            <>
+              <Row label={t('checkout.merchandise')} value={formatMoney(shown.subtotal)} />
+              <Row label={t('checkout.shipping')} value={formatMoney(shown.shipping)} />
+              <Row label={t('checkout.vat', { rate: shown.vat.rate })} value={formatMoney(shown.vat.amount)} />
+              <View style={styles.divider} />
+              <Row label={t('checkout.total')} value={formatMoney(shown.total)} bold />
+            </>
+          ) : (
+            <Text style={styles.hint}>{quote.isError ? "Can't load the shop" : '…'}</Text>
+          )}
           <Text style={styles.hint}>{t('checkout.totalsNote')}</Text>
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -312,10 +354,10 @@ export default function CheckoutScreen() {
         visible={countryOpen}
         title={t('checkout.country')}
         onClose={() => setCountryOpen(false)}
-        options={COUNTRIES.map(([name]) => ({
-          label: name,
-          icon: country === name ? 'checkmark-circle' : 'ellipse-outline',
-          onPress: () => setCountry(name),
+        options={countries.map((item) => ({
+          label: item.name,
+          icon: country === item.name ? 'checkmark-circle' : 'ellipse-outline',
+          onPress: () => setCountry(item.name),
         }))}
       />
     </Screen>

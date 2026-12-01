@@ -26,7 +26,7 @@ function SignedOutSettings() {
   return (
     <Screen title={t('settings.title')} back>
       <View style={guest.wrap}>
-        <BrandMark height={84} />
+        <BrandMark height={96} />
         <Text style={guest.title}>Sign in to see settings</Text>
         <Text style={guest.text}>Create an account or sign in to manage notifications, security and app preferences.</Text>
         <View style={guest.actions}>
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
 });
 
 const useGuestStyles = makeStyles(({ colors }) => ({
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: space.screen, paddingBottom: 80 },
-  title: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text, textAlign: 'center' },
-  text: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
-  actions: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
+  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.screen, paddingBottom: 72 },
+  title: { marginTop: 20, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text, textAlign: 'center' },
+  text: { marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
+  actions: { width: '100%', maxWidth: 420, gap: 12, marginTop: 28 },
 }));

@@ -1,15 +1,18 @@
 import type { Market } from '@/src/i18n/market';
 
-const configuredRate = Number(process.env.EXPO_PUBLIC_EUR_PER_NAD);
+/** Display-only euro rate from the storefront document. Charging stays in NAD on the server. */
+let eurPerNad = 0.05;
 
-export const EUR_PER_NAD = Number.isFinite(configuredRate) && configuredRate > 0 ? configuredRate : 0.05;
+export function setDisplayEurPerNad(rate: number): void {
+  if (Number.isFinite(rate) && rate > 0 && rate < 10) eurPerNad = rate;
+}
 
 export function nadToEur(nad: number): number {
-  return Math.round(nad * EUR_PER_NAD * 100) / 100;
+  return Math.round(nad * eurPerNad * 100) / 100;
 }
 
 export function eurToNad(eur: number): number {
-  return Math.round(eur / EUR_PER_NAD);
+  return Math.round(eur / eurPerNad);
 }
 
 export function formatMoney(amount: number, market: Market = 'na'): string {
@@ -29,8 +32,4 @@ export function formatMoney(amount: number, market: Market = 'na'): string {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(rounded)}`;
-}
-
-export function vatOn(net: number, rate = 15): number {
-  return Math.round(net * rate) / 100;
 }

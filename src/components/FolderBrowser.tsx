@@ -1,14 +1,15 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { FlatList, StyleSheet, View } from 'react-native';
 
-import { fetchFolderCatalog, fetchSiteFolders, folderProductQuery, isSubFolder } from '@/src/api/catalog';
+import { fetchSiteFolders, folderProductQuery, isSubFolder } from '@/src/api/catalog';
 import type { Folder } from '@/src/api/types';
 import { FolderProducts } from '@/src/components/FolderProducts';
-import { EmptyState, ErrorState, FolderCard, PathTrail, Screen, SkeletonGrid, TypeCard } from '@/src/components/ui';
+import { EmptyState, ErrorState, FolderCard, PathTrail, Screen, SkeletonGrid } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { categoryName } from '@/src/lib/categories';
 import { goBack } from '@/src/lib/navigation';
+import { catalogQueryFromTarget } from '@/src/lib/storefrontDoc';
 import { space } from '@/src/theme';
 
 export type TrailStep = { key: string; name: string };
@@ -67,34 +68,26 @@ type Props = {
   audience?: string;
   /** Breadcrumb labels for the screens before `trail`; defaults to the category name. */
   crumbs?: string[];
+  /** Site path from a storefront node. Product pages use this instead of rebuilding a slug. */
+  target?: string;
+  title?: string;
 };
 
-export function FolderBrowser({ slug, trail, leaf, audience, crumbs }: Props) {
+export function FolderBrowser({ slug, trail, leaf, audience, crumbs, target, title: titleOverride }: Props) {
   const { folderName, market } = useLocale();
   const language = market === 'eu' ? 'fr' : 'en';
   const current = trail[trail.length - 1];
-  const title = current ? folderName(current.key, current.name) : categoryName(slug, language);
+  const title = titleOverride || (current ? folderName(current.key, current.name) : categoryName(slug, language));
+  const listing = target ? catalogQueryFromTarget(target) : null;
   const rootCrumbs = crumbs ?? [categoryName(slug, language)];
 
   const folders = useQuery({
     queryKey: ['site-folders', slug, current?.key ?? null, audience ?? null],
     queryFn: () => fetchSiteFolders(slug, current?.key, audience),
-    enabled: !leaf,
+    enabled: !listing && !leaf,
     staleTime: 60_000,
   });
-  const coverQuery = (folder: Folder) => folderProductQuery(folder.cat ?? slug, folder.key, audience);
-  // Folder counts ignore the audience, so for Men / Women / Kids hide folders with nothing for that audience.
-  const audienceCounts = useQueries({
-    queries: (audience ? (folders.data ?? []) : []).map((folder) => {
-      const query = coverQuery(folder);
-      return {
-        queryKey: ['folder-cover', query],
-        queryFn: () => fetchFolderCatalog({ ...query, pageSize: 1 }),
-        staleTime: 5 * 60_000,
-      };
-    }),
-  });
-  const visibleFolders = folders.data?.filter((_, index) => !audience || audienceCounts[index]?.data?.total !== 0);
+  const visibleFolders = folders.data;
 
   const labels = [...rootCrumbs, ...trail.map((step) => folderName(step.key, step.name))];
   const parts = labels.map((label, index) => {
@@ -117,8 +110,8 @@ export function FolderBrowser({ slug, trail, leaf, audience, crumbs }: Props) {
     });
 
   const back = { label: 'Back', onPress: goBack };
-  const productQuery = folderProductQuery(slug, current?.key, audience);
-  const showProducts = leaf || (folders.data && folders.data.length === 0);
+  const productQuery = listing ?? folderProductQuery(slug, current?.key, audience);
+  const showProducts = !!listing || leaf || (folders.data && folders.data.length === 0);
   const cells: (Folder | null)[] = visibleFolders
     ? visibleFolders.length % 2 === 1
       ? [...visibleFolders, null]
@@ -127,11 +120,11 @@ export function FolderBrowser({ slug, trail, leaf, audience, crumbs }: Props) {
 
   return (
     <Screen title={title} back>
-      <PathTrail parts={parts} />
+      {listing ? null : <PathTrail parts={parts} />}
       {showProducts ? (
         <FolderProducts
           query={productQuery}
-          byLine={!!current && isSubFolder(current.key)}
+          byLine={listing ? !!listing.group || !!listing.sub : !!current && isSubFolder(current.key)}
           emptyAction={back}
         />
       ) : folders.isPending ? (
@@ -150,10 +143,9 @@ export function FolderBrowser({ slug, trail, leaf, audience, crumbs }: Props) {
           renderItem={({ item }) => (
             <View style={styles.cell}>
               {item ? (
-                <CoverFolderTile
+                <FolderCard
                   name={folderName(item.key, item.name)}
                   imageUrl={item.imageUrl}
-                  coverQuery={coverQuery(item)}
                   onPress={() => openFolder(item)}
                 />
               ) : null}
@@ -164,31 +156,6 @@ export function FolderBrowser({ slug, trail, leaf, audience, crumbs }: Props) {
       ) : null}
     </Screen>
   );
-}
-
-/** Website folder tile: uses the given picture, otherwise the first product in the folder. */
-export function CoverFolderTile({
-  name,
-  imageUrl,
-  coverQuery,
-  onPress,
-  variant = 'folder',
-}: {
-  name: string;
-  imageUrl?: string;
-  coverQuery: ReturnType<typeof folderProductQuery>;
-  onPress: () => void;
-  variant?: 'folder' | 'card';
-}) {
-  const cover = useQuery({
-    queryKey: ['folder-cover', coverQuery],
-    queryFn: () => fetchFolderCatalog({ ...coverQuery, pageSize: 1 }),
-    enabled: !imageUrl,
-    staleTime: 5 * 60_000,
-  });
-  const image = imageUrl || cover.data?.products[0]?.imageUrl;
-  if (variant === 'card') return <TypeCard name={name} imageUrl={image} onPress={onPress} />;
-  return <FolderCard name={name} imageUrl={image} onPress={onPress} />;
 }
 
 const styles = StyleSheet.create({

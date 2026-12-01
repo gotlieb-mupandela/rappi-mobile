@@ -1,89 +1,71 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ALL_FOLDER, fetchCatalog, fetchHubTypes, fetchNav, subFolderKey } from '@/src/api/catalog';
-import { openCatalogFolder } from '@/src/components/FolderBrowser';
-import { MenuGrid } from '@/src/components/MenuGrid';
+import { fetchCatalog } from '@/src/api/catalog';
+import { NodeGrid, nodeChildren } from '@/src/components/MenuGrid';
 import { ProductCard } from '@/src/components/ProductCard';
 import { RemoteImage } from '@/src/components/RemoteImage';
-import { Chip, ErrorState, PressableScale, Screen, SecondaryButton, SkeletonBlock, SkeletonGrid } from '@/src/components/ui';
+import { EmptyState, ErrorState, PressableScale, Screen, SecondaryButton, SkeletonBlock, SkeletonGrid } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
-import { categoryName, hubImage } from '@/src/lib/categories';
-import { pressHaptic, tapHaptic } from '@/src/lib/haptics';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
-import { AUDIENCE_IMAGES, HUB_DESCRIPTIONS, HUB_TYPES, menuImage, type MenuNode } from '@/src/lib/menus';
+import { pressHaptic, tapHaptic } from '@/src/lib/haptics';
+import { goBack } from '@/src/lib/navigation';
+import { openListing } from '@/src/lib/openStorefront';
+import { localText } from '@/src/lib/storefrontDoc';
 import { useStorefront } from '@/src/lib/storefront';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius, space } from '@/src/theme';
-
-const ATHLETES = [
-  { slug: 'men', labelKey: 'common.men' },
-  { slug: 'women', labelKey: 'common.women' },
-  { slug: 'kids', labelKey: 'common.kids' },
-] as const;
 
 const RAIL_SIZE = 10;
 const SHADE = require('@/assets/images/shade.png');
 
 export function CategoryHub({ slug }: { slug: string }) {
-  const { folderName, market, t } = useLocale();
+  const { market } = useLocale();
   const { colors } = useTheme();
-  const { homeTiles, hubCovers, overlays } = useStorefront();
+  const { doc, byKey, isPending, refetch } = useStorefront();
   const styles = useStyles();
-  const name = categoryName(slug, market === 'eu' ? 'fr' : 'en');
+  const language = market === 'eu' ? 'fr' : 'en';
+  const node = byKey.get(slug);
+  const name = node ? localText(node.title, language) : slug;
+  const description = node ? localText(node.description, language) : '';
+  const types = nodeChildren(byKey, node);
+  const audiences = (node?.audiences ?? []).filter((audience) => audience.count > 0);
 
-  const nav = useQuery({ queryKey: ['catalog-nav'], queryFn: fetchNav, staleTime: 60_000 });
   const overview = useQuery({
     queryKey: ['hub-overview', slug, RAIL_SIZE],
     queryFn: () => fetchCatalog({ cat: slug, pageSize: RAIL_SIZE }),
+    enabled: !!node,
     staleTime: 60_000,
-  });
-  const staticTypes = HUB_TYPES[slug];
-  const folders = useQuery({
-    queryKey: ['hub-types', slug],
-    queryFn: () => fetchHubTypes(slug),
-    enabled: !staticTypes,
-    staleTime: 60_000,
-  });
-  const athletes = useQueries({
-    queries: ATHLETES.map((athlete) => ({
-      queryKey: ['hub-athlete', slug, athlete.slug],
-      queryFn: () => fetchCatalog({ cat: slug, audience: athlete.slug, pageSize: 1 }),
-      staleTime: 60_000,
-    })),
   });
 
-  const crumbs = [name];
-  const liveTiles = slug === 'sportswear' ? overlays?.men?.tiles : undefined;
-  const types: MenuNode[] = (staticTypes ?? (folders.data ?? []).map((folder) => ({
-    key: folder.key,
-    name: folderName(folder.key, folder.name),
-    image: folder.imageUrl,
-    folder: folder.key,
-  }))).map((node) => (liveTiles?.[node.key] ? { ...node, image: liveTiles[node.key] } : node));
-  const subs = nav.data?.taxonomy?.[slug] ?? [];
   const products = overview.data?.products ?? [];
-  const heroImage =
-    menuImage(hubCovers?.[slug] || hubImage(slug, homeTiles), IMAGE_WIDTH.full) ?? sizedImage(products[0]?.imageUrl, IMAGE_WIDTH.full);
-  const shopAll = () => openCatalogFolder({ cat: slug, folder: ALL_FOLDER, name: 'Shop all', crumbs, leaf: true });
-  const openAthlete = (audience: string, label: string) => {
-    if (slug === 'shoes') {
-      router.push({ pathname: '/menu/[menu]', params: { menu: 'shoes', path: audience } });
-      return;
-    }
-    openCatalogFolder({ cat: slug, folder: ALL_FOLDER, name: label, audience, crumbs });
+  const heroImage = sizedImage(node?.image ?? undefined, IMAGE_WIDTH.full);
+  const shopAll = () => {
+    if (node?.target) openListing(node.target, name);
   };
-  const athleteCards = ATHLETES.map((athlete, index) => ({ ...athlete, label: t(athlete.labelKey), data: athletes[index].data })).filter(
-    (athlete) => (athlete.data?.total ?? 0) > 0,
-  );
 
-  if (overview.isError && !overview.data) {
+  if (isPending) {
     return (
       <Screen title={name} back>
-        <ErrorState message="Can't load the shop" onRetry={() => overview.refetch()} />
+        <SkeletonGrid />
+      </Screen>
+    );
+  }
+
+  if (!doc) {
+    return (
+      <Screen title={name} back>
+        <ErrorState message="Can't load the shop" onRetry={() => void refetch()} />
+      </Screen>
+    );
+  }
+
+  if (!node || node.hidden) {
+    return (
+      <Screen title={name} back>
+        <EmptyState message="This page isn't available." action="Back" onPress={goBack} />
       </Screen>
     );
   }
@@ -99,9 +81,9 @@ export function CategoryHub({ slug }: { slug: string }) {
           <View style={styles.heroText}>
             <Text style={styles.eyebrow}>Rappi Sports Hub</Text>
             <Text style={styles.heroTitle}>{name}</Text>
-            {HUB_DESCRIPTIONS[slug] ? (
+            {description ? (
               <Text style={styles.heroDescription} numberOfLines={2}>
-                {HUB_DESCRIPTIONS[slug]}
+                {description}
               </Text>
             ) : null}
             <Pressable
@@ -118,33 +100,14 @@ export function CategoryHub({ slug }: { slug: string }) {
           </View>
         </View>
 
-        {subs.length > 0 ? (
+        {types.length > 0 ? (
           <View style={styles.section}>
-            <Text style={[styles.label, styles.padded]}>Popular</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {subs.map((sub) => (
-                <Chip
-                  key={sub.slug}
-                  label={sub.name}
-                  onPress={() =>
-                    openCatalogFolder({ cat: slug, folder: subFolderKey(sub.slug), name: sub.name, crumbs, leaf: true })
-                  }
-                />
-              ))}
-            </ScrollView>
+            <SectionHeader title="Shop by type" />
+            <View style={styles.padded}>
+              <NodeGrid nodes={types} language={language} doc={doc} variant="card" />
+            </View>
           </View>
         ) : null}
-
-        <View style={styles.section}>
-          <SectionHeader title="Shop by type" />
-          <View style={styles.padded}>
-            {!staticTypes && folders.isPending ? (
-              <SkeletonGrid count={4} />
-            ) : (
-              <MenuGrid nodes={types} cat={slug} crumbs={crumbs} variant="card" />
-            )}
-          </View>
-        </View>
 
         {products.length > 0 || overview.isPending ? (
           <View style={styles.section}>
@@ -161,27 +124,27 @@ export function CategoryHub({ slug }: { slug: string }) {
           </View>
         ) : null}
 
-        {athleteCards.length > 0 ? (
+        {audiences.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader title="Shop by athlete" />
             <View style={[styles.athletes, styles.padded]}>
-              {athleteCards.map((athlete) => {
-                const image =
-                  menuImage(hubCovers?.[athlete.slug] ?? AUDIENCE_IMAGES[athlete.slug]) ??
-                  sizedImage(athlete.data?.products[0]?.imageUrl, IMAGE_WIDTH.card);
+              {audiences.map((audience) => {
+                const label = localText(audience.label, language);
                 return (
-                  <View key={athlete.slug} style={styles.athlete}>
+                  <View key={audience.id} style={styles.athlete}>
                     <PressableScale
                       accessibilityRole="button"
-                      accessibilityLabel={`Shop ${athlete.label}`}
+                      accessibilityLabel={`Shop ${label}`}
                       onPress={() => {
                         tapHaptic();
-                        openAthlete(athlete.slug, athlete.label);
+                        openListing(audience.target, label);
                       }}
                       style={styles.athleteCard}>
-                      <RemoteImage uri={image} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={200} />
+                      {heroImage ? (
+                        <RemoteImage uri={heroImage} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={200} />
+                      ) : null}
                       <Image source={SHADE} style={styles.athleteShade} contentFit="fill" pointerEvents="none" />
-                      <Text style={styles.athleteName}>{athlete.label}</Text>
+                      <Text style={styles.athleteName}>{label}</Text>
                     </PressableScale>
                   </View>
                 );
