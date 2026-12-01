@@ -1,18 +1,36 @@
 name: Android build
 
+# Manual only: GitHub → Actions → Android build → Run workflow.
+# A build per push used EAS build credits on every commit.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+    inputs:
+      profile:
+        description: EAS build profile
+        required: true
+        type: choice
+        options:
+          - production
+          - preview
+        default: production
+
+permissions:
+  contents: read
 
 concurrency:
-  group: android-build
+  group: android-build-${{ inputs.profile }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Production builds only from main
+        if: inputs.profile == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Production builds only run from main."
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -27,5 +45,5 @@ jobs:
 
       - run: npm ci
 
-      - name: Build Play Store bundle on EAS
-        run: eas build --platform android --profile production --non-interactive --no-wait
+      - name: Build Android app on EAS
+        run: eas build --platform android --profile ${{ inputs.profile }} --non-interactive --no-wait

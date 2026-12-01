@@ -66,7 +66,7 @@ async function accessToken(): Promise<string | null> {
 }
 
 type FetchOptions = {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   auth?: boolean;
   fallbackMessage?: string;

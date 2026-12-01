@@ -36,6 +36,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.rappisportshub.app',
+    // Keep the bag, wishlist and account data out of Google cloud backups.
+    allowBackup: false,
     googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#121212',
