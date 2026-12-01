@@ -94,7 +94,21 @@ function outcomeFromUrl(url: string | undefined): BrowserOutcome {
  * so https navigation is never intercepted; a `rappisport://checkout/...` redirect is honoured on Android.
  * iOS avoids the auth-session "wants to sign in" prompt by using a plain Safari view.
  */
+/** DPO's payment pages and our own site. Anything else is never opened as a payment page. */
+const PAYMENT_DOMAINS = ['3gdirectpay.com', 'dpopay.com', 'rappisportshub.com'];
+
+export function isPaymentPageUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && PAYMENT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
 export async function openPaymentPage(paymentUrl: string): Promise<BrowserOutcome> {
+  if (!isPaymentPageUrl(paymentUrl)) throw new Error('Unexpected payment page.');
   if (Platform.OS === 'ios') {
     await WebBrowser.openBrowserAsync(paymentUrl, { dismissButtonStyle: 'close' });
     return 'closed';

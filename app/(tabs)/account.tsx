@@ -80,6 +80,8 @@ export default function AccountScreen() {
     queryClient.removeQueries({ queryKey: ['orders'] });
     queryClient.removeQueries({ queryKey: ['order'] });
     queryClient.removeQueries({ queryKey: ['profile'] });
+    queryClient.removeQueries({ queryKey: ['laybys'] });
+    queryClient.removeQueries({ queryKey: ['layby'] });
   };
 
   const signOut = async () => {

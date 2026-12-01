@@ -8,8 +8,9 @@ export const SUPPORT_WHATSAPP = '264818141646';
 export const SUPPORT_WHATSAPP_LABEL = '+264 81 814 1646';
 
 export async function deleteAccount(): Promise<void> {
-  await apiFetch('/api/account/delete', {
-    method: 'POST',
+  // Same route as the website's "Delete my account" (DELETE /api/account).
+  await apiFetch('/api/account', {
+    method: 'DELETE',
     auth: true,
     fallbackMessage: "Couldn't delete your account. Try again.",
   });
