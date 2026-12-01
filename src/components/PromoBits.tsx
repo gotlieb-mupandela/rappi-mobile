@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
 
 import { openSitePage } from '@/src/api/account';
 import { OPENING } from '@/src/api/opening';
@@ -18,12 +20,74 @@ const LIME = '#5eff38';
 /** Namibian VAT, added at checkout on top of the shelf price. */
 const NA_VAT = 0.15;
 
+/** Saved by the opening screen once the customer has their coupon. */
+export const OPENING_CODE_KEY = 'rappi.opening.coupon';
+let openingShownThisLaunch = false;
+
+/** The website's store-opening pop-up: once per app launch, 2.5 s after Home opens, until the end of January. */
+export function OpeningPopup() {
+  const { t } = useLocale();
+  const styles = useStyles();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openingShownThisLaunch || Date.now() >= OPENING.PROMO_ENDS_AT) return;
+    const timer = setTimeout(() => {
+      openingShownThisLaunch = true;
+      void AsyncStorage.getItem(OPENING_CODE_KEY)
+        .catch(() => null)
+        .then((saved) => {
+          setCode(saved);
+          setOpen(true);
+        });
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const go = () => {
+    setOpen(false);
+    router.push('/opening');
+  };
+
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel={t('common.close')} />
+      <View style={styles.popup} accessibilityViewIsModal>
+        <Pressable onPress={() => setOpen(false)} hitSlop={12} style={styles.popupClose} accessibilityRole="button" accessibilityLabel={t('common.close')}>
+          <Ionicons name="close" size={22} color="#ffffff" />
+        </Pressable>
+        <Text style={styles.popupEyebrow}>{t('opening.popupEyebrow').toUpperCase()}</Text>
+        <Text style={styles.popupTitle}>
+          {code ? (
+            t('opening.popupReadyTitle').toUpperCase()
+          ) : (
+            <>
+              GET <Text style={{ color: LIME }}>5% OFF</Text>
+              {'\n'}
+              {t('opening.popupTitleTail').toUpperCase()}
+            </>
+          )}
+        </Text>
+        <Text style={styles.popupBody}>{code ? t('opening.popupReadyBody', { code }) : t('opening.popupBody')}</Text>
+        <Pressable onPress={go} style={({ pressed }) => [styles.popupCta, pressed && styles.pressed]} accessibilityRole="button">
+          <Text style={styles.popupCtaText}>{(code ? t('opening.popupReadyCta') : t('opening.popupCta')).toUpperCase()}</Text>
+        </Pressable>
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={styles.popupNo}>
+          <Text style={styles.popupNoText}>{t('opening.popupNo')}</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
 /** Home banner while Black Friday is on, otherwise the store-opening invitation. Layby strip under it. */
 export function HomePromos() {
   const { market } = useLocale();
   const promos = usePromos();
   return (
     <View style={{ gap: 10, marginBottom: 12 }}>
+      <OpeningPopup />
       {promos.blackFridayLive ? <BlackFridayBanner /> : Date.now() < OPENING.PROMO_ENDS_AT ? <OpeningStrip /> : null}
       {market !== 'eu' ? <LaybyStrip /> : null}
     </View>
@@ -134,6 +198,38 @@ export function LaybyProductNote({ product, soldOut }: { product: Product | unde
 
 const useStyles = makeStyles(({ colors }) => ({
   flex: { flex: 1 },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
+  popup: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 32,
+    backgroundColor: INK,
+    borderRadius: 24,
+    padding: 22,
+    gap: 10,
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
+  popupClose: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  popupEyebrow: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.6, color: LIME },
+  popupTitle: { fontFamily: fonts.displayBold, fontSize: 36, lineHeight: 38, color: '#ffffff' },
+  popupBody: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.85)' },
+  popupCta: { marginTop: 6, backgroundColor: LIME, borderRadius: 999, paddingVertical: 16, alignItems: 'center' },
+  popupCtaText: { fontFamily: fonts.bodyBold, fontSize: 14, letterSpacing: 0.8, color: INK },
+  popupNo: { alignItems: 'center', paddingVertical: 6 },
+  popupNoText: { fontFamily: fonts.body, fontSize: 14, color: 'rgba(255,255,255,0.65)' },
   pressed: { opacity: 0.88 },
   banner: { backgroundColor: INK, borderRadius: 18, padding: 18, gap: 4 },
   bannerDates: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.6, color: LIME },

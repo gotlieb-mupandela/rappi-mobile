@@ -6,13 +6,13 @@ import { Pressable, Text, View } from 'react-native';
 import { openSitePage } from '@/src/api/account';
 import { ApiError, isNetworkError, NETWORK_MESSAGE } from '@/src/api/client';
 import { needsOrgStep, OPENING, submitOpening, type OpeningAnswers } from '@/src/api/opening';
+import { OPENING_CODE_KEY } from '@/src/components/PromoBits';
 import { Chip, FormScroll, LabeledField, PrimaryButton, Screen, SecondaryButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius } from '@/src/theme';
 
-const CODE_KEY = 'rappi.opening.coupon';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Step = 'you' | 'sports' | 'pick' | 'org' | 'finish';
@@ -50,7 +50,7 @@ export default function OpeningScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void AsyncStorage.getItem(CODE_KEY).then((saved) => saved && setCode(saved));
+    void AsyncStorage.getItem(OPENING_CODE_KEY).then((saved) => saved && setCode(saved));
   }, []);
   useEffect(() => {
     const user = session?.user;
@@ -89,7 +89,7 @@ export default function OpeningScreen() {
     try {
       const res = await submitOpening({ ...a, email: a.email.trim(), name: a.name.trim() });
       if (res.code) {
-        await AsyncStorage.setItem(CODE_KEY, res.code);
+        await AsyncStorage.setItem(OPENING_CODE_KEY, res.code);
         setCode(res.code);
       } else {
         setExisting(true);
