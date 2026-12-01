@@ -1,6 +1,7 @@
 import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WishlistNavButton } from '@/src/components/HeartButton';
+import { HomePromos } from '@/src/components/PromoBits';
 import { RemoteImage } from '@/src/components/RemoteImage';
 import { ErrorState, Screen, SkeletonBlock } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
@@ -30,6 +31,7 @@ export default function HomeScreen() {
         <ErrorState message="Can't load the shop" onRetry={() => void refetch()} />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
+          <HomePromos />
           <View style={styles.grid}>
             {homeTiles.map((tile) => {
               const light = tile.tone === 'light';

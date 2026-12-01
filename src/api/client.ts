@@ -150,6 +150,24 @@ export function apiPost(path: string, body: unknown, accept: string): Promise<Re
   return rawFetch(path, { method: 'POST', body, cache: 'no-store', accept }, null);
 }
 
+/** Signed-in GET of a PDF (invoice, layby agreement). Returns the bytes and the server's filename. */
+export async function apiGetPdf(path: string, fallbackMessage: string): Promise<{ bytes: Uint8Array; filename: string }> {
+  const options: FetchOptions = { auth: true, cache: 'no-store', accept: 'application/pdf, application/json', timeoutMs: 60_000 };
+  let response = await rawFetch(path, options, await accessToken());
+  if (response.status === 401) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error || !data.session) throw new ApiError('Please sign in.', 401);
+    response = await rawFetch(path, options, data.session.access_token);
+  }
+  const type = response.headers.get('content-type') ?? '';
+  if (!response.ok || !type.includes('application/pdf')) {
+    const json = await readJson<{ error?: string }>(response, fallbackMessage).catch(() => ({}) as { error?: string });
+    throw new ApiError(typeof json.error === 'string' && json.error ? json.error : fallbackMessage, response.status || 502);
+  }
+  const match = response.headers.get('content-disposition')?.match(/filename="([^"]+)"/);
+  return { bytes: new Uint8Array(await response.arrayBuffer()), filename: match?.[1] ?? 'document.pdf' };
+}
+
 export function shopUrl(): string {
   return configuredStoreUrl();
 }

@@ -1,3 +1,4 @@
+import { apiGetPdf } from '@/src/api/client';
 import { supabase } from '@/src/lib/supabase';
 
 export type OrderItem = {
@@ -26,6 +27,8 @@ export type Order = {
   total: number;
   status: string;
   notes: string | null;
+  discount_code?: string | null;
+  discount_amount?: number | null;
   order_items?: OrderItem[];
 };
 
@@ -88,7 +91,7 @@ export async function fetchOrder(id: string): Promise<Order | null> {
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes',
+      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes, discount_code, discount_amount',
     )
     .eq('id', id)
     .maybeSingle();
@@ -125,4 +128,9 @@ export async function waitForNewOrder(previousId: string | null, attempts = 10, 
 export async function fetchProfile(userId: string): Promise<{ email: string | null; full_name: string | null }> {
   const { data } = await supabase.from('profiles').select('email, full_name').eq('id', userId).maybeSingle();
   return { email: data?.email ?? null, full_name: data?.full_name ?? null };
+}
+
+/** The tax invoice PDF the website emails, for the signed-in owner. */
+export function downloadInvoice(id: string) {
+  return apiGetPdf(`/api/orders/${encodeURIComponent(id)}/invoice`, "Couldn't download the invoice.");
 }
