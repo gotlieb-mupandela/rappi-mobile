@@ -200,6 +200,8 @@ export default function AccountScreen() {
         <SettingsGroup title="My shopping">
           <SettingsRow icon="receipt-outline" label="Orders" detail="Track and view past orders" onPress={() => router.push('/orders')} />
           <SettingsRow icon="heart-outline" label="Wishlist" value={wishlistValue} onPress={() => router.push('/wishlist')} />
+          <SettingsRow icon="calendar-outline" label={t('layby.navLink')} detail={t('layby.navHint')} onPress={() => router.push('/laybys')} />
+          <SettingsRow icon="ticket-outline" label={t('opening.myCoupon')} detail={t('opening.hint')} onPress={() => router.push('/opening')} />
         </SettingsGroup>
 
         <SettingsGroup title="Account">

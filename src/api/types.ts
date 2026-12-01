@@ -55,6 +55,8 @@ export type Product = {
   available?: boolean;
   sellAs?: 'pack' | 'assortment' | 'multipack';
   packSize?: number | null;
+  /** Black Friday deal box, sent by /api/products/{code} while the sale is on. */
+  blackFridayDeal?: { title: string; detail: string; giftImage: string | null } | null;
 };
 
 export type Facet = {
@@ -137,6 +139,18 @@ export type CreatePaymentBody = {
   notes: string;
   shippingMethod: ShippingMethod;
   lines: CheckoutLine[];
+  discountCode?: string;
+  /** Open a layby: pay the 20% deposit today. */
+  layby?: boolean;
+  acceptLayby?: boolean;
+  laybySignature?: LaybySignature;
+};
+
+export type LaybySignature = {
+  name: string;
+  /** PNG data URL of the drawn signature. */
+  image: string;
+  termsVersion: string;
 };
 
 export type CartPriceItem = {
@@ -153,13 +167,47 @@ export type CartPrices = {
   currency: string;
 };
 
-export type CheckoutQuote = {
-  items?: CartPriceItem[];
+export type CheckoutDiscount = { code: string; rate: number; amount: number };
+
+export type BlackFridayGift = {
+  code: string;
+  name: string;
+  qty: number;
+  /** Site-relative image path. */
+  image: string;
+  forCode?: string;
+  reason: string;
+};
+
+export type BlackFridayOffer = {
+  gifts: BlackFridayGift[];
+  discounts: { label: string; amount: number }[];
+  discountTotal: number;
+};
+
+export type LaybyPlan = {
+  eligible: boolean;
+  blockedBy?: string[];
   subtotal: number;
   shipping: number;
   vat: { rate: number; amount: number };
   total: number;
+  deposit: number;
+  balance: number;
+  monthly: number;
+  finalDue: string;
+};
+
+export type CheckoutQuote = {
+  items?: CartPriceItem[];
+  subtotal: number;
+  shipping: number;
+  discount?: CheckoutDiscount | null;
+  blackFriday?: BlackFridayOffer | null;
+  vat: { rate: number; amount: number };
+  total: number;
   currency: string;
+  layby?: LaybyPlan;
 };
 
 export type CreatePaymentSuccess = {
@@ -171,6 +219,8 @@ export type CreatePaymentSuccess = {
   vat?: { rate: number; amount: number };
   total?: number;
   currency?: string;
+  discount?: CheckoutDiscount | null;
+  layby?: { deposit: number; balance: number; finalDue: string };
 };
 
 export type ApiErrorBody = {

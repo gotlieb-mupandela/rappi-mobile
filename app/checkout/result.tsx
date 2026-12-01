@@ -13,7 +13,13 @@ import { fonts, space } from '@/src/theme';
 export default function CheckoutResultScreen() {
   const { t } = useLocale();
   const styles = useStyles();
-  const { status, ref, orderId } = useLocalSearchParams<{ status?: string; ref?: string; orderId?: string }>();
+  const { status, ref, orderId, layby } = useLocalSearchParams<{
+    status?: string;
+    ref?: string;
+    orderId?: string;
+    /** "1": a layby deposit; "instalment": a layby payment. */
+    layby?: string;
+  }>();
   const queryClient = useQueryClient();
   const payments = usePendingPayment();
   const kind =
@@ -24,9 +30,13 @@ export default function CheckoutResultScreen() {
     failed: { title: t('payment.failedTitle'), body: t('payment.failedBody') },
     unknown: { title: t('payment.unknownTitle'), body: t('payment.unknownBody') },
   }[kind];
+  if (kind === 'paid' && layby === '1') Object.assign(copy, { title: t('layby.openedTitle'), body: t('layby.openedBody') });
+  if (kind === 'paid' && layby === 'instalment') Object.assign(copy, { title: t('layby.paidTitle'), body: t('layby.paidBody') });
 
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    void queryClient.invalidateQueries({ queryKey: ['laybys'] });
+    void queryClient.invalidateQueries({ queryKey: ['layby'] });
     if (kind === 'paid') void askAndRegisterPush();
   }, [kind, queryClient]);
 
@@ -50,7 +60,15 @@ export default function CheckoutResultScreen() {
               onPress={() => void payments.recheck()}
             />
           ) : null}
-          {kind === 'paid' && orderId ? (
+          {kind === 'paid' && layby ? (
+            <PrimaryButton
+              label={t('layby.viewLayby')}
+              onPress={() => {
+                if (router.canDismiss()) router.dismissAll();
+                router.push('/laybys');
+              }}
+            />
+          ) : kind === 'paid' && orderId ? (
             <PrimaryButton
               label={t('payment.viewOrder')}
               onPress={() => {

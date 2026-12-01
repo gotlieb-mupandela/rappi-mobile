@@ -18,10 +18,16 @@ export async function fetchCheckoutQuote(body: {
   lines: { code: string; size: string; qty: number }[];
   shippingMethod: ShippingMethod;
   country: string;
+  discountCode?: string;
 }): Promise<CheckoutQuote> {
   return apiFetch<CheckoutQuote>('/api/checkout/quote', {
     method: 'POST',
-    body: { lines: priceLines(body.lines), shippingMethod: body.shippingMethod, country: body.country },
+    body: {
+      lines: priceLines(body.lines),
+      shippingMethod: body.shippingMethod,
+      country: body.country,
+      ...(body.discountCode ? { discountCode: body.discountCode } : {}),
+    },
     cache: 'no-store',
     fallbackMessage: "Can't load the shop",
   });
@@ -31,7 +37,7 @@ export async function createPayment(body: CreatePaymentBody): Promise<CreatePaym
   return apiFetch<CreatePaymentSuccess>('/api/payments/dpo/create', {
     method: 'POST',
     auth: true,
-    body,
+    body: { ...body, lines: priceLines(body.lines) },
     fallbackMessage: "Payment couldn't be started. Try again.",
   });
 }

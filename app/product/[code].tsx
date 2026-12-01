@@ -9,6 +9,7 @@ import { isUnavailableStatus } from '@/src/api/client';
 import { fetchProduct } from '@/src/api/product';
 import { fetchStock } from '@/src/api/stock';
 import { HeartButton } from '@/src/components/HeartButton';
+import { BlackFridayProductDeal, LaybyProductNote } from '@/src/components/PromoBits';
 import { RemoteImage } from '@/src/components/RemoteImage';
 import { QtyStepper } from '@/src/components/QtyStepper';
 import { SizePicker } from '@/src/components/SizePicker';
@@ -226,6 +227,9 @@ export default function ProductScreen() {
               ) : null}
             </View>
             {packNote ? <Text style={styles.note}>{packNote}</Text> : null}
+            <View style={styles.promo}>
+              <BlackFridayProductDeal product={product.data} />
+            </View>
             {!oneSize && sizes.length > 0 ? (
               <View style={styles.sizeBlock}>
                 <View style={styles.sizeHeader}>
@@ -236,6 +240,9 @@ export default function ProductScreen() {
               </View>
             ) : null}
             <Text style={[styles.stock, { color: colors[line.tone] }]}>{line.text}</Text>
+            <View style={styles.promo}>
+              <LaybyProductNote product={product.data} soldOut={soldOut} />
+            </View>
             {product.data?.description ? <Text style={styles.desc}>{product.data.description}</Text> : null}
           </ScrollView>
           <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -308,6 +315,7 @@ const useStyles = makeStyles(({ colors }) => ({
     textTransform: 'uppercase',
     color: colors.onAccent,
   },
+  promo: { paddingHorizontal: space.screen },
   note: { paddingHorizontal: space.screen, marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
   sizeBlock: { paddingHorizontal: space.screen, marginTop: 20 },
   sizeHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },

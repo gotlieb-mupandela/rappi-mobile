@@ -15,7 +15,7 @@ export async function deleteAccount(): Promise<void> {
   });
 }
 
-export type SitePage = 'privacy' | 'terms' | 'returns';
+export type SitePage = 'privacy' | 'terms' | 'returns' | 'layby-terms' | 'opening' | `c/${string}`;
 
 export function openSitePage(page: SitePage): void {
   void WebBrowser.openBrowserAsync(`${shopUrl()}/${page}`, { dismissButtonStyle: 'close' }).catch(() => undefined);

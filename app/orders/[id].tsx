@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyState, ErrorState, Screen } from '@/src/components/ui';
+import { EmptyState, ErrorState, Screen, SecondaryButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
 import { openLogin } from '@/src/lib/navigation';
-import { fetchOrder, formatOrderDate, orderStatusLabel, shippingLabel, shortOrderId } from '@/src/lib/orders';
+import { downloadInvoice, fetchOrder, formatOrderDate, orderStatusLabel, shippingLabel, shortOrderId } from '@/src/lib/orders';
+import { sharePdf } from '@/src/lib/sharePdf';
+import { useToast } from '@/src/lib/toast';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius, space } from '@/src/theme';
 
@@ -23,7 +26,23 @@ export default function OrderDetailScreen() {
     staleTime: 0,
   });
 
+  const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
   const data = order.data;
+
+  const invoice = async () => {
+    if (!data || downloading) return;
+    setDownloading(true);
+    try {
+      const pdf = await downloadInvoice(data.id);
+      await sharePdf(pdf.bytes, pdf.filename);
+      toast.show(t('orders.invoiceSaved'), { icon: 'download-outline' });
+    } catch {
+      toast.show(t('orders.invoiceFailed'), { icon: 'alert-circle-outline' });
+    } finally {
+      setDownloading(false);
+    }
+  };
   const language = market === 'eu' ? 'fr' : 'en';
   const label = data ? orderStatusLabel(data.status, language) : null;
 
@@ -67,6 +86,9 @@ export default function OrderDetailScreen() {
             ))}
             <View style={styles.divider} />
             <Line label={t('bag.subtotal')} value={formatMoney(data.subtotal)} />
+            {data.discount_code && Number(data.discount_amount) > 0 ? (
+              <Line label={t('orders.discount', { code: data.discount_code })} value={`-${formatMoney(Number(data.discount_amount))}`} />
+            ) : null}
             <Line label={t('checkout.shipping')} value={formatMoney(data.shipping_cost)} />
             <Line label={t('checkout.vat', { rate: Math.round((data.vat_rate > 1 ? data.vat_rate : data.vat_rate * 100) || 15) })} value={formatMoney(data.vat_amount)} />
             <Line label={t('checkout.total')} value={formatMoney(data.total)} bold />
@@ -87,6 +109,15 @@ export default function OrderDetailScreen() {
             {data.phone ? <Text style={styles.dim}>{data.phone}</Text> : null}
             {data.notes ? <Text style={styles.dim}>{data.notes}</Text> : null}
           </View>
+          {data.status !== 'cancelled' ? (
+            <View style={styles.block}>
+              <SecondaryButton
+                label={downloading ? t('orders.invoicePreparing') : t('orders.invoice')}
+                disabled={downloading}
+                onPress={() => void invoice()}
+              />
+            </View>
+          ) : null}
         </ScrollView>
       )}
     </Screen>
