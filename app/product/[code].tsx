@@ -19,12 +19,20 @@ import { useBag } from '@/src/lib/bag';
 import { categoryName } from '@/src/lib/categories';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
 import { useContentWidth } from '@/src/lib/layout';
-import { assortmentBadge, cardImageOf, localText } from '@/src/lib/storefrontDoc';
+import {
+  isProductGone,
+  liveComingSoon,
+  liveProductCover,
+  liveProductDescription,
+  liveProductImages,
+  liveProductName,
+  liveProductPrice,
+} from '@/src/lib/productLive';
+import { assortmentBadge, localText } from '@/src/lib/storefrontDoc';
 import { useStorefront } from '@/src/lib/storefront';
 import {
   assortmentSizeLabels,
   defaultSize,
-  isAvailable,
   isOneSize,
   isPack,
   isSoldOut,
@@ -65,6 +73,7 @@ export default function ProductScreen() {
   const product = useQuery({
     queryKey: ['product', code],
     queryFn: () => fetchProduct(code),
+    staleTime: 30_000,
     retry: (count, error) => !isUnavailableStatus(error) && count < 1,
   });
 
@@ -77,16 +86,23 @@ export default function ProductScreen() {
     enabled: false,
   });
   const refetchStock = stock.refetch;
+  const refetchProduct = product.refetch;
 
   useFocusEffect(
     useCallback(() => {
       void refetchStock();
-    }, [refetchStock]),
+      void refetchProduct();
+    }, [refetchProduct, refetchStock]),
   );
 
-  const gone = stored
-    ? stock.data?.stock?.[code]?.available === false
-    : isUnavailableStatus(product.error) || (product.data != null && !isAvailable(product.data, stock.data));
+  const comingSoon = liveComingSoon(product.data, stored);
+  const gone = isProductGone({
+    code,
+    live: product.data,
+    stored,
+    stock: stock.data,
+    productUnavailable: isUnavailableStatus(product.error),
+  });
   const { learnIds } = wishlist;
   useEffect(() => {
     if (product.data?.id) learnIds({ [product.data.code]: product.data.id });
@@ -113,16 +129,16 @@ export default function ProductScreen() {
     setQty((current) => Math.min(current, maxQty));
   }, [maxQty]);
 
-  const images = useMemo(() => {
-    const fromStore = stored?.images?.filter(Boolean) ?? [];
-    const fromCatalog = product.data?.images?.filter(Boolean) ?? [];
-    const list = [...new Set((fromStore.length ? fromStore : fromCatalog))];
-    if (list.length > 0) return list;
-    const cover = cardImageOf({ cardImage: stored?.cardImage, imageUrl: product.data?.imageUrl });
-    return cover ? [cover] : [];
-  }, [product.data, stored]);
+  const images = useMemo(() => liveProductImages(product.data, stored), [product.data, stored]);
 
-  const canAdd = !!(product.data || stored) && !gone && !soldOut && !!selected && selected.stock > 0;
+  useEffect(() => {
+    setIndex(0);
+  }, [code]);
+
+  const canAdd = !!(product.data || stored) && !gone && !comingSoon && !soldOut && !!selected && selected.stock > 0;
+  const unitPrice = liveProductPrice(product.data, stored);
+  const name = liveProductName(product.data, stored);
+  const description = liveProductDescription(product.data, language);
 
   const add = () => {
     if ((!product.data && !stored) || !selected || !canAdd) return;
@@ -130,32 +146,33 @@ export default function ProductScreen() {
       id: product.data?.id,
       code,
       size: selected.size,
-      name: stored?.name || product.data?.displayName || product.data?.name || code,
-      imageUrl: cardImageOf({ cardImage: stored?.cardImage, imageUrl: product.data?.imageUrl }) ?? '',
-      price: stored?.price ?? product.data?.price ?? 0,
+      name: name || code,
+      imageUrl: liveProductCover(product.data, stored) ?? '',
+      price: unitPrice ?? 0,
       qty,
     });
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     toast.show('Added to bag', { icon: 'bag-check-outline', action: { label: 'View bag', onPress: () => router.navigate('/(tabs)/bag') } });
   };
 
-  const line = stockLine(soldOut ? 0 : stockCount);
-  const pack = stored?.isPack || (product.data ? isPack(product.data) : false);
+  const line = comingSoon && soldOut ? { text: t('product.comingSoonNote'), tone: 'muted' as const } : stockLine(soldOut ? 0 : stockCount);
+  const pack = (product.data ? isPack(product.data) : false) || Boolean(stored?.isPack);
   const saved = wishlist.has(code);
-  const name = stored?.name || (product.data ? product.data.displayName || product.data.name : undefined);
-  const packLabel = stored
-    ? assortmentBadge(stored, language)
-    : product.data
-      ? assortmentBadge(product.data, language)
+  const packLabel = product.data
+    ? assortmentBadge(product.data, language)
+    : stored
+      ? assortmentBadge(stored, language)
       : null;
-  const lineName = stored?.line || product.data?.line;
-  const categoryTitle = stored ? localText(byKey.get(stored.category)?.title, language) || categoryName(stored.category, language) : product.data ? categoryName(product.data.category, language) : t('product.product');
-  const unitPrice = stored?.price ?? product.data?.price;
+  const lineName = product.data?.line || stored?.line;
+  const categorySlug = product.data?.category || stored?.category;
+  const categoryTitle = categorySlug
+    ? localText(byKey.get(categorySlug)?.title, language) || categoryName(categorySlug, language)
+    : t('product.product');
   const sizeLabels = product.data ? assortmentSizeLabels(product.data) : {};
   // Same sentence as the website product page; the generic line only when the pack is not described.
   const noteLabel = product.data ? packNoteLabel(product.data, language) : stored ? packNoteLabel(stored, language) : null;
   const packNote = pack ? (noteLabel ? t('product.packNote', { label: noteLabel }) : t('product.packNoteGeneric')) : null;
-  const needsSize = !soldOut && !oneSize && sizes.length > 1 && !selected;
+  const needsSize = !comingSoon && !soldOut && !oneSize && sizes.length > 1 && !selected;
 
   return (
     <Screen
@@ -220,7 +237,11 @@ export default function ProductScreen() {
             </Text>
             <View style={styles.priceRow}>
               {unitPrice != null ? <Text style={styles.price}>{formatMoney(unitPrice)}</Text> : null}
-              {packLabel ? (
+              {comingSoon ? (
+                <View style={[styles.pill, styles.comingPill]}>
+                  <Text style={styles.comingPillText}>{t('product.comingSoon')}</Text>
+                </View>
+              ) : packLabel ? (
                 <View style={styles.pill}>
                   <Text style={styles.pillText}>{packLabel}</Text>
                 </View>
@@ -230,7 +251,7 @@ export default function ProductScreen() {
             <View style={styles.promo}>
               <BlackFridayProductDeal product={product.data} />
             </View>
-            {!oneSize && sizes.length > 0 ? (
+            {!comingSoon && !oneSize && sizes.length > 0 ? (
               <View style={styles.sizeBlock}>
                 <View style={styles.sizeHeader}>
                   <Text style={styles.sizeLabel}>{t('common.size').toUpperCase()}</Text>
@@ -241,14 +262,18 @@ export default function ProductScreen() {
             ) : null}
             <Text style={[styles.stock, { color: colors[line.tone] }]}>{line.text}</Text>
             <View style={styles.promo}>
-              <LaybyProductNote product={product.data} soldOut={soldOut} />
+              <LaybyProductNote product={product.data} soldOut={soldOut || comingSoon} />
             </View>
-            {product.data?.description ? <Text style={styles.desc}>{product.data.description}</Text> : null}
+            {description ? <Text style={styles.desc}>{description}</Text> : null}
           </ScrollView>
           <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-            {!soldOut ? <QtyStepper value={qty} max={maxQty} onChange={setQty} /> : null}
+            {!soldOut && !comingSoon ? <QtyStepper value={qty} max={maxQty} onChange={setQty} /> : null}
             <View style={styles.grow}>
-              <PrimaryButton label={soldOut ? t('product.soldOut') : t('product.addToBag')} disabled={!canAdd} onPress={add} />
+              <PrimaryButton
+                label={comingSoon ? t('product.comingSoon') : soldOut ? t('product.soldOut') : t('product.addToBag')}
+                disabled={!canAdd}
+                onPress={add}
+              />
             </View>
           </View>
         </>
@@ -308,12 +333,22 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: 4,
     backgroundColor: colors.accent,
   },
+  comingPill: {
+    backgroundColor: colors.inverse,
+  },
   pillText: {
     fontFamily: fonts.displayBold,
     fontSize: 10,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.onAccent,
+  },
+  comingPillText: {
+    fontFamily: fonts.displayBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.onDark,
   },
   promo: { paddingHorizontal: space.screen },
   note: { paddingHorizontal: space.screen, marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },

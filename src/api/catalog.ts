@@ -2,7 +2,7 @@ import { apiFetch, isRouteMissing } from '@/src/api/client';
 import type { CatalogPage, CatalogQuery, Folder, FoldersResponse, NavResponse, Product } from '@/src/api/types';
 
 export function visibleProduct(product: Product): boolean {
-  return product.available !== false && product.code !== 'DPO-TEST' && !!(product.cardImage || product.imageUrl);
+  return (product.available !== false || product.comingSoon === true) && product.code !== 'DPO-TEST' && !!(product.cardImage || product.imageUrl);
 }
 
 export function normalizeProduct(product: Product): Product {

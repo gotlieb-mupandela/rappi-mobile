@@ -52,7 +52,9 @@ export type Product = {
   isPack?: boolean;
   assortment?: Assortment | null;
   description?: string;
+  descriptionFr?: string | null;
   available?: boolean;
+  comingSoon?: boolean;
   sellAs?: 'pack' | 'assortment' | 'multipack';
   packSize?: number | null;
   /** Black Friday deal box, sent by /api/products/{code} while the sale is on. */

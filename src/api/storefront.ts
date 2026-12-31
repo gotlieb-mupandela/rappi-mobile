@@ -57,7 +57,7 @@ export async function loadStorefront(): Promise<StorefrontDocument> {
   const productsMissing = (cached?.counts?.products ?? 0) > 0 && cached?.products.length === 0;
   if (cached?.version === version && !productsMissing) return cached;
   try {
-    const doc = await fetchStorefrontDocument(cached?.version ?? version);
+    const doc = await fetchStorefrontDocument(version);
     if (!isStorefrontDocument(doc)) throw new ApiError("Can't load the shop", 502);
     saveStorefront(doc);
     return doc;

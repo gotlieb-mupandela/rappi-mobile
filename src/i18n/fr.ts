@@ -65,6 +65,8 @@ export const fr = {
   product: {
     product: 'Produit',
     soldOut: 'Épuisé',
+    comingSoon: 'Bientôt disponible',
+    comingSoonNote: 'Bientôt disponible — pas encore en stock.',
     new: 'Nouveau',
     offer: 'Promo',
     addToBag: 'Ajouter au panier',

@@ -18,7 +18,9 @@ export function defaultSize(sizes: ProductSize[]): string | undefined {
 }
 
 export function isAvailable(product: Product, stock?: StockResponse): boolean {
-  if (product.available === false || product.code === 'DPO-TEST') return false;
+  if (product.code === 'DPO-TEST') return false;
+  if (product.comingSoon) return true;
+  if (product.available === false) return false;
   return stock?.stock?.[product.code]?.available !== false;
 }
 

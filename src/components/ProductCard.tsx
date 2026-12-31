@@ -15,11 +15,12 @@ type Props = {
   product: Product;
 };
 
-type Badge = { label: string; tone: 'sold' | 'new' | 'offer' };
+type Badge = { label: string; tone: 'sold' | 'coming' | 'new' | 'offer' };
 
 function badgeFor(product: Product, labels: Record<Badge['tone'], string>): Badge | null {
   const sizes = product.sizes ?? [];
   const sold = sizes.length > 0 ? sizes.every((size) => size.stock <= 0) : product.stockQty != null && product.stockQty <= 0;
+  if (product.comingSoon && (sold || sizes.length === 0)) return { label: labels.coming, tone: 'coming' };
   if (sold && sizes.length > 0) return { label: labels.sold, tone: 'sold' };
   if (product.badge === 'new') return { label: labels.new, tone: 'new' };
   if (product.badge === 'offer') return { label: labels.offer, tone: 'offer' };
@@ -32,12 +33,22 @@ export function ProductCard({ product }: Props) {
   const language = market === 'eu' ? 'fr' : 'en';
   const name = product.displayName || product.name;
   const pack = assortmentBadge(product, language);
-  const badge = pack ? { label: pack, tone: 'new' as const } : badgeFor(product, {
-    sold: t('product.soldOut'),
-    new: t('product.new'),
-    offer: t('product.offer'),
-  });
-  const badgeTextStyle = { sold: styles.badgeTextSold, new: styles.badgeTextAccent, offer: styles.badgeTextInverse };
+  const badge = product.comingSoon
+    ? { label: t('product.comingSoon'), tone: 'coming' as const }
+    : pack
+      ? { label: pack, tone: 'new' as const }
+      : badgeFor(product, {
+          sold: t('product.soldOut'),
+          coming: t('product.comingSoon'),
+          new: t('product.new'),
+          offer: t('product.offer'),
+        });
+  const badgeTextStyle = {
+    sold: styles.badgeTextSold,
+    coming: styles.badgeTextInverse,
+    new: styles.badgeTextAccent,
+    offer: styles.badgeTextInverse,
+  };
   const href = { pathname: '/product/[code]' as const, params: { code: product.code } };
 
   return (
@@ -109,6 +120,7 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingVertical: 3,
   },
   sold: { backgroundColor: colors.muted },
+  coming: { backgroundColor: colors.inverse },
   new: { backgroundColor: colors.accent },
   offer: { backgroundColor: colors.inverse },
   badgeText: {

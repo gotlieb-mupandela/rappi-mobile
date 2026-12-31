@@ -45,6 +45,7 @@ export type StoreProduct = {
   category: string;
   subcategory: string;
   audience?: string;
+  comingSoon?: boolean;
 };
 
 export type StoreShipping = {

@@ -57,6 +57,8 @@ export const en = {
   product: {
     product: 'Product',
     soldOut: 'Sold out',
+    comingSoon: 'Coming soon',
+    comingSoonNote: 'Coming soon — not in stock yet.',
     new: 'New',
     offer: 'Offer',
     addToBag: 'Add to bag',
