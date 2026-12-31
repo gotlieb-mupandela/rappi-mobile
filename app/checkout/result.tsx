@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 
 import { PrimaryButton, Screen, SecondaryButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
+import { useAuth } from '@/src/lib/auth';
 import { usePendingPayment } from '@/src/lib/pendingPayment';
 import { askAndRegisterPush } from '@/src/lib/push';
 import { makeStyles } from '@/src/lib/theme';
@@ -13,15 +14,19 @@ import { fonts, space } from '@/src/theme';
 export default function CheckoutResultScreen() {
   const { t } = useLocale();
   const styles = useStyles();
-  const { status, ref, orderId, layby } = useLocalSearchParams<{
+  const { session } = useAuth();
+  const { status, ref, orderId, layby, guest, email } = useLocalSearchParams<{
     status?: string;
     ref?: string;
     orderId?: string;
     /** "1": a layby deposit; "instalment": a layby payment. */
     layby?: string;
+    guest?: string;
+    email?: string;
   }>();
   const queryClient = useQueryClient();
   const payments = usePendingPayment();
+  const isGuest = guest === '1' || !session;
   const kind =
     status === 'paid' ? 'paid' : status === 'cancel' ? 'cancel' : status === 'failed' ? 'failed' : 'unknown';
   const copy = {
@@ -37,12 +42,13 @@ export default function CheckoutResultScreen() {
     void queryClient.invalidateQueries({ queryKey: ['orders'] });
     void queryClient.invalidateQueries({ queryKey: ['laybys'] });
     void queryClient.invalidateQueries({ queryKey: ['layby'] });
-    if (kind === 'paid') void askAndRegisterPush();
-  }, [kind, queryClient]);
+    if (kind === 'paid' && !isGuest) void askAndRegisterPush();
+  }, [isGuest, kind, queryClient]);
 
-  const leave = (path: '/orders' | '/(tabs)/bag' | '/(tabs)') => {
+  const leave = (path: '/orders' | '/track' | '/(tabs)/bag' | '/(tabs)') => {
     if (router.canDismiss()) router.dismissAll();
     if (path === '/orders') router.push('/orders');
+    else if (path === '/track') router.push({ pathname: '/track', params: email ? { email } : {} });
     else router.navigate(path);
   };
 
@@ -53,14 +59,16 @@ export default function CheckoutResultScreen() {
         <Text style={styles.body}>{copy.body}</Text>
         {kind === 'paid' && ref ? <Text style={styles.ref}>{t('payment.reference', { ref })}</Text> : null}
         <View style={styles.actions}>
-          {kind === 'unknown' && payments.pending ? (
+          {!isGuest && kind === 'unknown' && payments.pending ? (
             <PrimaryButton
               label={t('payment.checkAgain')}
               disabled={payments.checking}
               onPress={() => void payments.recheck()}
             />
           ) : null}
-          {kind === 'paid' && layby ? (
+          {isGuest ? (
+            <PrimaryButton label={t('orders.trackOrder')} onPress={() => leave('/track')} />
+          ) : kind === 'paid' && layby ? (
             <PrimaryButton
               label={t('layby.viewLayby')}
               onPress={() => {

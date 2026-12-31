@@ -158,6 +158,13 @@ export default function AccountScreen() {
           <View style={styles.guestActions}>
             <PrimaryButton label="Sign in" onPress={() => router.push('/auth/login')} />
             <SecondaryButton label="Create account" onPress={() => router.push('/auth/signup')} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/track')}
+              style={({ pressed }) => [styles.guestTrack, pressed && styles.pressed]}>
+              <Ionicons name="cube-outline" size={18} color={colors.text} />
+              <Text style={styles.guestTrackLabel}>{t('orders.trackOrder')}</Text>
+            </Pressable>
           </View>
         </View>
       </Screen>
@@ -201,6 +208,7 @@ export default function AccountScreen() {
 
         <SettingsGroup title="My shopping">
           <SettingsRow icon="receipt-outline" label="Orders" detail="Track and view past orders" onPress={() => router.push('/orders')} />
+          <SettingsRow icon="cube-outline" label={t('orders.trackOrder')} detail={t('orders.trackHint')} onPress={() => router.push('/track')} />
           <SettingsRow icon="heart-outline" label="Wishlist" value={wishlistValue} onPress={() => router.push('/wishlist')} />
           <SettingsRow icon="calendar-outline" label={t('layby.navLink')} detail={t('layby.navHint')} onPress={() => router.push('/laybys')} />
           <SettingsRow icon="shirt-outline" label={t('quote.title')} detail={t('quote.hint')} onPress={() => router.push('/teamwear-quote')} />
@@ -291,6 +299,17 @@ const useStyles = makeStyles(({ colors }) => ({
   guestTitle: { marginTop: 20, fontFamily: fonts.displayBold, fontSize: 22, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.text, textAlign: 'center' },
   guestText: { marginTop: 8, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 300 },
   guestActions: { width: '100%', maxWidth: 420, gap: 12, marginTop: 28 },
+  guestTrack: {
+    height: 48,
+    borderRadius: radius.chip,
+    backgroundColor: '#F5F5F7',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  guestTrackLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatarWrap: { position: 'relative' },
   avatarBadge: {

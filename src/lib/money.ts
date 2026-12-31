@@ -15,6 +15,21 @@ export function eurToNad(eur: number): number {
   return Math.round(eur / eurPerNad);
 }
 
+/** Default VAT rate for shelf display (Namibia 15%, France 20%), matching rappi-webapp/lib/vat.ts. */
+export function marketVatRate(market: Market = 'na'): number {
+  return market === 'eu' ? 20 : 15;
+}
+
+/** Shelf price: adds market VAT to a net (ex-VAT) NAD catalog price so phone matches website shelf prices. */
+export function withVat(net: number, rate: number): number {
+  const safe = Number.isFinite(net) ? net : 0;
+  return Math.round(safe * (1 + rate / 100) * 100) / 100;
+}
+
+export function shelfPrice(netNad: number, market: Market = 'na'): number {
+  return withVat(netNad, marketVatRate(market));
+}
+
 export function formatMoney(amount: number, market: Market = 'na'): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0;
   if (market === 'eu') {

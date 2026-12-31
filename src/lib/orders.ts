@@ -27,6 +27,8 @@ export type Order = {
   total: number;
   status: string;
   notes: string | null;
+  courier?: string | null;
+  tracking_number?: string | null;
   discount_code?: string | null;
   discount_amount?: number | null;
   order_items?: OrderItem[];
@@ -38,11 +40,13 @@ export function orderStatusLabel(status: string | null | undefined, language: 'e
     if (status === 'reserved') return 'Reçue';
     if (status === 'preparing') return 'En préparation';
     if (status === 'shipped') return 'Expédiée';
+    if (status === 'delivered') return 'Livrée';
     if (status === 'cancelled') return 'Annulée';
   }
   if (status === 'reserved') return 'Received';
   if (status === 'preparing') return 'Preparing';
   if (status === 'shipped') return 'Shipped';
+  if (status === 'delivered') return 'Delivered';
   if (status === 'cancelled') return 'Cancelled';
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
@@ -73,7 +77,7 @@ export async function fetchOrders(): Promise<Order[]> {
   const { data: orders, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes',
+      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes, courier, tracking_number',
     )
     .order('created_at', { ascending: false });
   if (error) throw new Error("Can't load the shop");
@@ -91,7 +95,7 @@ export async function fetchOrder(id: string): Promise<Order | null> {
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes, discount_code, discount_amount',
+      'id, created_at, email, full_name, phone, address, city, country, shipping_method, shipping_cost, subtotal, vat_rate, vat_amount, total, status, notes, courier, tracking_number, discount_code, discount_amount',
     )
     .eq('id', id)
     .maybeSingle();

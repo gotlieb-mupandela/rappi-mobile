@@ -29,7 +29,7 @@ function badgeFor(product: Product, labels: Record<Badge['tone'], string>): Badg
 
 export function ProductCard({ product }: Props) {
   const styles = useStyles();
-  const { formatMoney, market, t } = useLocale();
+  const { formatShelfMoney, market, t } = useLocale();
   const language = market === 'eu' ? 'fr' : 'en';
   const name = product.displayName || product.name;
   const pack = assortmentBadge(product, language);
@@ -55,7 +55,7 @@ export function ProductCard({ product }: Props) {
     <Link href={href} asChild>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${formatMoney(product.price)}${badge ? `, ${badge.label.toLowerCase()}` : ''}`}
+        accessibilityLabel={`${name}, ${formatShelfMoney(product.price)}${badge ? `, ${badge.label.toLowerCase()}` : ''}`}
         scaleTo={0.97}
         style={styles.card}>
         <View style={styles.well}>
@@ -83,7 +83,7 @@ export function ProductCard({ product }: Props) {
               {product.line}
             </Text>
           ) : null}
-          <Text style={styles.price}>{formatMoney(product.price)}</Text>
+          <Text style={styles.price}>{formatShelfMoney(product.price)}</Text>
         </View>
       </PressableScale>
     </Link>

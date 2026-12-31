@@ -11,19 +11,17 @@ import { RemoteImage } from '@/src/components/RemoteImage';
 import { EmptyState, PrimaryButton, Screen, SecondaryButton, SkeletonList } from '@/src/components/ui';
 import { QtyStepper } from '@/src/components/QtyStepper';
 import { useLocale } from '@/src/i18n/LocaleProvider';
-import { useAuth } from '@/src/lib/auth';
 import { useBag } from '@/src/lib/bag';
 import { IMAGE_WIDTH, sizedImage } from '@/src/lib/images';
-import { openLogin } from '@/src/lib/navigation';
+import { displaySizeLabel } from '@/src/lib/shoeSizes';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius, space } from '@/src/theme';
 
 export default function BagScreen() {
-  const { formatMoney, t } = useLocale();
+  const { formatShelfMoney, market, t } = useLocale();
   const { colors } = useTheme();
   const styles = useStyles();
   const { lines, ready, synced, setQty, remove, refresh } = useBag();
-  const { session } = useAuth();
   const [quoteOpen, setQuoteOpen] = useState(false);
   const prices = useQuery({
     queryKey: ['cart-prices', lines.map((line) => `${line.code}\t${line.size}\t${line.qty}`).join('\n')],
@@ -40,10 +38,6 @@ export default function BagScreen() {
   );
 
   const checkout = () => {
-    if (!session) {
-      openLogin('/checkout');
-      return;
-    }
     router.push('/checkout');
   };
 
@@ -91,9 +85,9 @@ export default function BagScreen() {
                     <Text style={styles.name} numberOfLines={2}>
                       {line.name}
                     </Text>
-                    <Text style={styles.meta}>{line.size}</Text>
-                    {quote ? <Text style={styles.meta}>{formatMoney(quote.unitPrice)}</Text> : null}
-                    {quote ? <Text style={styles.total}>{formatMoney(quote.lineTotal)}</Text> : null}
+                    <Text style={styles.meta}>{displaySizeLabel(line.size, market)}</Text>
+                    {quote ? <Text style={styles.meta}>{formatShelfMoney(quote.unitPrice)}</Text> : null}
+                    {quote ? <Text style={styles.total}>{formatShelfMoney(quote.lineTotal)}</Text> : null}
                     <QtyStepper value={line.qty} onChange={(qty) => setQty(line.code, line.size, qty)} />
                   </View>
                 </View>
@@ -103,8 +97,11 @@ export default function BagScreen() {
           />
           <View style={styles.footer}>
             <View style={styles.subRow}>
-              <Text style={styles.subLabel}>{t('bag.subtotal')}</Text>
-              <Text style={styles.subValue}>{prices.data ? formatMoney(prices.data.subtotal) : prices.isError ? '—' : '…'}</Text>
+              <View style={styles.subLabelWrap}>
+                <Text style={styles.subLabel}>{t('bag.subtotal')}</Text>
+                <Text style={styles.subVat}>{t('product.inclVat')}</Text>
+              </View>
+              <Text style={styles.subValue}>{prices.data ? formatShelfMoney(prices.data.subtotal) : prices.isError ? '—' : '…'}</Text>
             </View>
             <PrimaryButton label={t('bag.checkout')} onPress={checkout} />
             <SecondaryButton label={t('bag.quotation')} onPress={() => setQuoteOpen(true)} />
@@ -149,7 +146,9 @@ const useStyles = makeStyles(({ colors, shadow }) => ({
     backgroundColor: colors.bg,
     gap: 12,
   },
-  subRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  subRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  subLabelWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   subLabel: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
+  subVat: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   subValue: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
 }));

@@ -5,7 +5,7 @@ import { en } from '@/src/i18n/en';
 import foldersFr from '@/src/i18n/folders.fr.json';
 import { fr } from '@/src/i18n/fr';
 import { MARKETS, type Market } from '@/src/i18n/market';
-import { formatMoney as formatMarketMoney } from '@/src/lib/money';
+import { formatMoney as formatMarketMoney, shelfPrice } from '@/src/lib/money';
 
 type Vars = Record<string, string | number>;
 type Translate = {
@@ -17,7 +17,10 @@ type LocaleValue = {
   market: Market;
   setMarket: (market: Market) => Promise<void>;
   t: Translate;
+  /** Formats an already-final amount (order totals, checkout summary, shipping). */
   formatMoney: (nad: number) => string;
+  /** Formats a net catalog price with market VAT included, matching rappisportshub.com shelf prices. */
+  formatShelfMoney: (netNad: number) => string;
   intlLocale: 'en-NA' | 'fr-FR';
   folderName: (key: string, fallback: string) => string;
 };
@@ -63,6 +66,7 @@ export function LocaleProvider({ initialMarket, children }: { initialMarket: Mar
     await saveManualMarket(next);
   }, []);
   const formatMoney = useCallback((nad: number) => formatMarketMoney(nad, market), [market]);
+  const formatShelfMoney = useCallback((netNad: number) => formatMarketMoney(shelfPrice(netNad, market), market), [market]);
   const folderName = useCallback(
     (key: string, fallback: string) =>
       market === 'eu' ? (foldersFr as Record<string, string>)[key] ?? fallback : fallback,
@@ -70,8 +74,8 @@ export function LocaleProvider({ initialMarket, children }: { initialMarket: Mar
   );
 
   const value = useMemo<LocaleValue>(
-    () => ({ market, setMarket, t, formatMoney, intlLocale: config.intlLocale, folderName }),
-    [config.intlLocale, folderName, formatMoney, market, setMarket, t],
+    () => ({ market, setMarket, t, formatMoney, formatShelfMoney, intlLocale: config.intlLocale, folderName }),
+    [config.intlLocale, folderName, formatMoney, formatShelfMoney, market, setMarket, t],
   );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }

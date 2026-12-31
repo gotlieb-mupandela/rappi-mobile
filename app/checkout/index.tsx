@@ -11,16 +11,17 @@ import { createPayment, fetchCheckoutQuote, openPaymentPage, waitForPaidPayment 
 import type { BlackFridayOffer, CheckoutQuote, LaybyPlan, ShippingMethod } from '@/src/api/types';
 import { LaybySignSheet, type LaybySigned } from '@/src/components/LaybySignSheet';
 import { ActionSheet } from '@/src/components/settings';
-import { EmptyState, Field, FormScroll, LabeledField, PrimaryButton, Screen, SecondaryButton, TextButton } from '@/src/components/ui';
+import { EmptyState, Field, FormScroll, LabeledField, Screen, SecondaryButton, TextButton } from '@/src/components/ui';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { useAuth } from '@/src/lib/auth';
 import { useBag } from '@/src/lib/bag';
+import { pressHaptic } from '@/src/lib/haptics';
+import { LAYBY } from '@/src/lib/layby';
 import { openLogin } from '@/src/lib/navigation';
-import { localText } from '@/src/lib/storefrontDoc';
-import { useStorefront } from '@/src/lib/storefront';
 import { fetchProfile, latestOrderId, waitForNewOrder } from '@/src/lib/orders';
 import { usePendingPayment } from '@/src/lib/pendingPayment';
-import { LAYBY } from '@/src/lib/layby';
+import { useStorefront } from '@/src/lib/storefront';
+import { localText } from '@/src/lib/storefrontDoc';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { useToast } from '@/src/lib/toast';
 import { fonts, radius } from '@/src/theme';
@@ -50,7 +51,7 @@ export default function CheckoutScreen() {
   const { market, formatMoney, intlLocale, t } = useLocale();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { session, ready } = useAuth();
+  const { session } = useAuth();
   const { colors, sectionLabel } = useTheme();
   const styles = useStyles();
   const bag = useBag();
@@ -90,12 +91,6 @@ export default function CheckoutScreen() {
   const linesKey = bag.lines.map((line) => `${line.code}\t${line.size}\t${line.qty}`).join('\n');
 
   useEffect(() => {
-    if (ready && !session) {
-      router.replace({ pathname: '/auth/login', params: { returnTo: '/checkout' } });
-    }
-  }, [ready, session]);
-
-  useEffect(() => {
     if (prefilled.current || !session) return;
     if (profile.isPending) return;
     prefilled.current = true;
@@ -103,6 +98,10 @@ export default function CheckoutScreen() {
     setName((current) => current || fullName);
     setEmail((current) => current || profile.data?.email || session.user.email || '');
   }, [profile.data, profile.isPending, session]);
+
+  useEffect(() => {
+    if (!session && payMode === 'layby') setPayMode('full');
+  }, [session, payMode]);
 
   useEffect(() => {
     if (!countries.length) return;
@@ -135,7 +134,7 @@ export default function CheckoutScreen() {
   }, [appliedCode, quote.error, t]);
 
   const plan: LaybyPlan | null = quote.data?.layby ?? null;
-  const laybyOn = payMode === 'layby' && !!plan?.eligible;
+  const laybyOn = !!session && payMode === 'layby' && !!plan?.eligible;
   useEffect(() => {
     if (payMode === 'layby' && plan && !plan.eligible) setPayMode('full');
     // The signed agreement states the total: sign again if it changed.
@@ -182,7 +181,7 @@ export default function CheckoutScreen() {
   }, [address, bag.lines.length, checkingCode, city, email, name, phone, pickup, quote.isFetching, shown]);
 
   const pay = async () => {
-    if (!session) {
+    if (laybyOn && !session) {
       openLogin('/checkout');
       return;
     }
@@ -197,11 +196,13 @@ export default function CheckoutScreen() {
     let payment: Awaited<ReturnType<typeof createPayment>>;
     let previousOrder: string | null | undefined;
     try {
-      try {
-        previousOrder = await latestOrderId();
-      } catch {
-        // Without a trustworthy baseline, never infer payment success from an existing order.
-        previousOrder = undefined;
+      if (session) {
+        try {
+          previousOrder = await latestOrderId();
+        } catch {
+          // Without a trustworthy baseline, never infer payment success from an existing order.
+          previousOrder = undefined;
+        }
       }
       payment = await createPayment({
         name: name.trim(),
@@ -239,7 +240,7 @@ export default function CheckoutScreen() {
     } catch (err) {
       setBusy(null);
       if (err instanceof ApiError && err.status === 401) {
-        router.replace({ pathname: '/auth/login', params: { returnTo: '/checkout' } });
+        openLogin('/checkout');
         return;
       }
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
@@ -256,23 +257,47 @@ export default function CheckoutScreen() {
       return;
     }
 
-    await payments.start(payment.companyRef);
+    // Signed-in payments are tracked in pendingPayment & verified via /api/payments/dpo/status.
+    // Guest payments redirect cleanly through DPO and send receipts + tracking by email.
+    if (session) {
+      await payments.start(payment.companyRef);
+    }
 
     let outcome: Awaited<ReturnType<typeof openPaymentPage>>;
     try {
       setBusy(t('checkout.openingDpo'));
       outcome = await openPaymentPage(payment.paymentUrl);
     } catch {
-      payments.finish('settled');
+      if (session) payments.finish('settled');
       setBusy(null);
       setError("Can't open the payment page.");
       return;
     }
 
     if (outcome === 'cancel') {
-      payments.finish('settled');
+      if (session) payments.finish('settled');
       setBusy(null);
-      router.replace({ pathname: '/checkout/result', params: { status: 'cancel' } });
+      router.replace({
+        pathname: '/checkout/result',
+        params: { status: 'cancel', ...(session ? {} : { guest: '1' }) },
+      });
+      return;
+    }
+
+    if (!session) {
+      setBusy(null);
+      if (outcome === 'return') {
+        bag.clear();
+        router.replace({
+          pathname: '/checkout/result',
+          params: { status: 'paid', ref: payment.companyRef ?? '', guest: '1', email: email.trim() },
+        });
+      } else {
+        router.replace({
+          pathname: '/checkout/result',
+          params: { status: 'unknown', ref: payment.companyRef ?? '', guest: '1', email: email.trim() },
+        });
+      }
       return;
     }
 
@@ -314,10 +339,6 @@ export default function CheckoutScreen() {
     router.replace({ pathname: '/checkout/result', params: { status: 'unknown' } });
   };
 
-  if (!session) {
-    return <Screen title={t('checkout.title')} back>{null}</Screen>;
-  }
-
   if (bag.ready && bag.lines.length === 0 && !busy) {
     return (
       <Screen title={t('checkout.title')} back>
@@ -326,293 +347,339 @@ export default function CheckoutScreen() {
     );
   }
 
+  const payButtonLabel =
+    busy ??
+    (session && payments.pending
+      ? t('payment.payAgain')
+      : laybyOn && plan
+        ? t('layby.payDeposit', { amount: formatMoney(plan.deposit) })
+        : shown
+          ? `${t('checkout.payDpo')} · ${formatMoney(shown.total)}`
+          : t('checkout.payDpo'));
+
   return (
     <Screen title={t('checkout.title')} back>
-      <FormScroll gap={10}>
-        <Text style={sectionLabel}>{t('checkout.details').toUpperCase()}</Text>
-        <View style={styles.section}>
-          <LabeledField
-            label={t('checkout.fullName')}
-            placeholder="Jane Doe"
-            autoComplete="name"
-            textContentType="name"
-            value={name}
-            onChangeText={setName}
-          />
-          <LabeledField
-            label={t('checkout.email')}
-            placeholder="jane@example.com"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <LabeledField
-            label={t('checkout.phone')}
-            placeholder="+264 81 123 4567"
-            autoComplete="tel"
-            keyboardType="phone-pad"
-            textContentType="telephoneNumber"
-            value={phone}
-            onChangeText={setPhone}
-          />
-        </View>
-
-        <Text style={[sectionLabel, styles.block]}>{t('checkout.delivery').toUpperCase()}</Text>
-        <View style={styles.section}>
-          {(shippingOptions.length ? shippingOptions : FALLBACK_SHIPPING).map((item) => {
-            if (!isShippingMethod(item.key)) return null;
-            const method = item.key;
-            const selected = shipping === method;
-            const label = 'title' in item ? localText(item.title, language) : t(item.labelKey);
-            return (
+      <View style={styles.backdrop}>
+        <FormScroll gap={10}>
+          {!session ? (
+            <View style={styles.guestBanner}>
+              <Text style={styles.guestBannerText}>
+                {t('checkout.guestBanner')} <Text style={styles.guestBannerBold}>{t('checkout.guestLabel')}</Text>
+              </Text>
               <Pressable
-                key={method}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => setShipping(method)}
-                style={({ pressed }) => [styles.ship, selected && styles.shipOn, pressed && styles.pressed]}>
-                <View style={styles.shipCopy}>
-                  <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
-                  <Text style={styles.shipLabel}>{label}</Text>
-                </View>
+                accessibilityRole="button"
+                onPress={() => openLogin('/checkout')}
+                hitSlop={8}
+                style={({ pressed }) => [styles.guestSignIn, pressed && styles.pressed]}>
+                <Text style={styles.guestSignInText}>{t('checkout.signInLink')}</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.text} />
               </Pressable>
-            );
-          })}
-          {!pickup ? (
-            <>
-              <LabeledField
-                label={t('checkout.address')}
-                placeholder="12 Independence Ave"
-                autoComplete="street-address"
-                textContentType="fullStreetAddress"
-                value={address}
-                onChangeText={setAddress}
-              />
-              <LabeledField
-                label={t('checkout.city')}
-                placeholder="Windhoek"
-                autoComplete="postal-address-locality"
-                textContentType="addressCity"
-                value={city}
-                onChangeText={setCity}
-              />
-            </>
+            </View>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('checkout.country')}
-            onPress={() => setCountryOpen(true)}
-            style={({ pressed }) => [styles.country, pressed && styles.pressed]}>
-            <Text style={styles.rowLabel}>{t('checkout.country')}</Text>
-            <Text style={styles.rowValue}>{country}</Text>
-          </Pressable>
-          <LabeledField label={t('checkout.notes')} optional placeholder={t('checkout.notesPlaceholder')} value={notes} onChangeText={setNotes} />
-          <Text style={styles.note}>
-            {t('checkout.clearingNote')}{' '}
-            <Text style={styles.link} onPress={() => openSitePage('terms')}>
-              {t('checkout.terms')}
-            </Text>
-          </Text>
-        </View>
 
-        {plan?.eligible ? (
-          <>
-            <Text style={[sectionLabel, styles.block]}>{t('layby.howPay').toUpperCase()}</Text>
-            <View style={styles.section}>
-              <PayOption
-                selected={payMode === 'full'}
-                title={t('layby.payFull')}
-                sub={t('layby.payFullSub')}
-                onPress={() => setPayMode('full')}
-              />
-              <PayOption
-                selected={payMode === 'layby'}
-                title={t('layby.option', { deposit: formatMoney(plan.deposit) })}
-                sub={t('layby.optionSub', { date: longDate(plan.finalDue, intlLocale) })}
-                onPress={() => setPayMode('layby')}
-              />
-              {laybyOn ? (
-                <View style={styles.plan}>
-                  <Row label={t('layby.total')} value={formatMoney(plan.total)} />
-                  <Row label={t('layby.today')} value={formatMoney(plan.deposit)} bold />
-                  <Row label={t('layby.balance')} value={formatMoney(plan.balance)} />
-                  <Row label={t('layby.monthly')} value={`${formatMoney(plan.monthly)} × ${LAYBY.TERM_MONTHS}`} />
-                  <Row label={t('layby.payBy')} value={longDate(plan.finalDue, intlLocale)} />
-                  {(['point1', 'point2', 'point3', 'point4'] as const).map((key) => (
-                    <Text key={key} style={styles.bullet}>
-                      •{'  '}
-                      {t(`layby.${key}`, { min: formatMoney(LAYBY.MIN_PAYMENT) })}
-                    </Text>
-                  ))}
-                  <Text style={styles.link} onPress={() => openSitePage('layby-terms')}>
-                    {t('layby.agreementLink')}
-                  </Text>
-                  {signed ? (
-                    <View style={styles.signedRow}>
-                      <Ionicons name="checkmark-circle" size={20} color={colors.accentText} />
-                      <Text style={[styles.signedText, styles.flex]}>{t('layby.signed', { name: signed.name })}</Text>
-                      <TextButton label={t('layby.signAgain')} muted onPress={() => setSignOpen(true)} />
-                    </View>
-                  ) : (
-                    <SecondaryButton label={t('layby.sign')} onPress={() => setSignOpen(true)} />
-                  )}
-                </View>
-              ) : null}
-            </View>
-          </>
-        ) : plan?.blockedBy?.length ? (
-          <Text style={[styles.dashed, styles.block]}>
-            {t('layby.blockedDeals', { items: plan.blockedBy.slice(0, 4).join(', ') + (plan.blockedBy.length > 4 ? '…' : '') })}
-          </Text>
-        ) : quote.data && quote.data.subtotal > 0 && quote.data.subtotal < LAYBY.MIN_ORDER && market !== 'eu' ? (
-          <Text style={[styles.dashed, styles.block]}>{t('layby.notEligible', { min: formatMoney(LAYBY.MIN_ORDER) })}</Text>
-        ) : null}
-
-        {!laybyOn ? (
-          <>
-            <Text style={[sectionLabel, styles.block]}>{t('checkout.discountCode').toUpperCase()}</Text>
-            <View style={styles.section}>
-              <Text style={styles.hint}>{t('checkout.discountHint')}</Text>
-              {appliedCode && discount ? (
-                <View style={styles.codeRow}>
-                  <Ionicons name="pricetag" size={18} color={colors.accentText} />
-                  <Text style={[styles.signedText, styles.flex]}>
-                    {t('checkout.discountLine', { code: discount.code, rate: discount.rate })}
-                  </Text>
-                  <TextButton
-                    label={t('checkout.removeDiscount')}
-                    muted
-                    onPress={() => {
-                      setAppliedCode(null);
-                      setDiscountInput('');
-                      setDiscountError(null);
-                    }}
-                  />
-                </View>
-              ) : (
-                <View style={styles.codeRow}>
-                  <Field
-                    style={styles.codeInput}
-                    value={discountInput}
-                    onChangeText={(v) => {
-                      setDiscountInput(v);
-                      setDiscountError(null);
-                    }}
-                    placeholder={t('checkout.discountPlaceholder')}
-                    accessibilityLabel={t('checkout.discountCode')}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={() => void applyDiscount()}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!discountInput.trim() || checkingCode}
-                    onPress={() => void applyDiscount()}
-                    style={({ pressed }) => [styles.apply, (!discountInput.trim() || checkingCode) && styles.disabled, pressed && styles.pressed]}>
-                    <Text style={styles.applyLabel}>{checkingCode ? t('checkout.checkingDiscount') : t('checkout.applyDiscount')}</Text>
-                  </Pressable>
-                </View>
-              )}
-              {discountError ? <Text style={styles.error}>{discountError}</Text> : null}
-            </View>
-          </>
-        ) : null}
-
-        <Text style={[sectionLabel, styles.block]}>{t('checkout.summary').toUpperCase()}</Text>
-        <View style={styles.section}>
-          {shown ? (
-            <>
-              {offer?.gifts.map((gift) => (
-                <View key={`${gift.code}-${gift.name}-${gift.forCode ?? 'order'}`} style={styles.gift}>
-                  <View style={styles.giftImage}>
-                    <Image source={{ uri: `${shopUrl()}${gift.image}` }} style={styles.giftPhoto} contentFit="contain" />
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={styles.giftTag}>{t('checkout.freeGift').toUpperCase()}</Text>
-                    <Text style={styles.giftName}>
-                      {gift.qty} × {gift.name}
-                    </Text>
-                    <Text style={styles.giftWhy}>{gift.forCode ? t('checkout.giftWith', { code: gift.forCode }) : `Black Friday · ${gift.reason}`}</Text>
-                  </View>
-                  <Text style={styles.giftFree}>{t('checkout.free').toUpperCase()}</Text>
-                </View>
-              ))}
-              {laybyOn && plan ? (
-                <>
-                  <Row label={t('checkout.merchandise')} value={formatMoney(plan.subtotal)} />
-                  <Row label={t('checkout.shipping')} value={formatMoney(plan.shipping)} />
-                  <Row label={t('checkout.vat', { rate: plan.vat.rate })} value={formatMoney(plan.vat.amount)} />
-                  <View style={styles.divider} />
-                  <Row label={t('layby.total')} value={formatMoney(plan.total)} />
-                  <Row label={t('layby.today')} value={formatMoney(plan.deposit)} bold />
-                  <Text style={styles.hint}>{t('layby.point3')}</Text>
-                </>
-              ) : (
-                <>
-                  <Row label={t('checkout.merchandise')} value={formatMoney(shown.subtotal)} />
-                  {offer?.discounts.map((d) => (
-                    <Row key={d.label} label={t('checkout.bfLine', { label: d.label })} value={`-${formatMoney(d.amount)}`} green />
-                  ))}
-                  {discount ? (
-                    <Row
-                      label={t('checkout.discountLine', { code: discount.code, rate: discount.rate })}
-                      value={discount.amount > 0 ? `-${formatMoney(discount.amount)}` : formatMoney(0)}
-                      green
-                    />
-                  ) : null}
-                  <Row label={t('checkout.shipping')} value={formatMoney(shown.shipping)} />
-                  <Row label={t('checkout.vat', { rate: shown.vat.rate })} value={formatMoney(shown.vat.amount)} />
-                  <View style={styles.divider} />
-                  <Row label={t('checkout.total')} value={formatMoney(shown.total)} bold />
-                </>
-              )}
-            </>
-          ) : (
-            <Text style={styles.hint}>{quote.isError ? "Can't load the shop" : '…'}</Text>
-          )}
-          <Text style={styles.hint}>{t('checkout.totalsNote')}</Text>
-        </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {payments.pending && !busy ? (
-          <View style={styles.pending}>
-            <Text style={styles.pendingTitle}>{t('payment.pendingTitle')}</Text>
-            <Text style={styles.pendingBody}>{t('payment.pendingBody')}</Text>
-            <SecondaryButton
-              label={t('payment.checkAgain')}
-              disabled={payments.checking}
-              onPress={() => void payments.recheck()}
+          <Text style={sectionLabel}>{t('checkout.details').toUpperCase()}</Text>
+          <View style={styles.section}>
+            <LabeledField
+              label={t('checkout.fullName')}
+              placeholder="Jane Doe"
+              autoComplete="name"
+              textContentType="name"
+              value={name}
+              onChangeText={setName}
+            />
+            <LabeledField
+              label={t('checkout.email')}
+              placeholder="jane@example.com"
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              value={email}
+              onChangeText={setEmail}
+            />
+            <LabeledField
+              label={t('checkout.phone')}
+              placeholder="+264 81 123 4567"
+              autoComplete="tel"
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              value={phone}
+              onChangeText={setPhone}
             />
           </View>
-        ) : null}
-        <PrimaryButton
-          label={
-            busy ??
-            (payments.pending
-              ? t('payment.payAgain')
-              : laybyOn && plan
-                ? t('layby.payDeposit', { amount: formatMoney(plan.deposit) })
-                : t('checkout.payDpo'))
-          }
-          disabled={!canPay || !!busy || payments.checking}
-          onPress={pay}
-        />
-        <Text style={styles.agree}>
-          {t('checkout.agreeBefore')}{' '}
-          <Text style={styles.link} onPress={() => openSitePage('terms')}>
-            {t('checkout.terms')}
-          </Text>{' '}
-          {t('checkout.agreeAnd')}{' '}
-          <Text style={styles.link} onPress={() => openSitePage('returns')}>
-            {t('checkout.returnsPolicy')}
+
+          <Text style={[sectionLabel, styles.block]}>{t('checkout.delivery').toUpperCase()}</Text>
+          <View style={styles.section}>
+            {(shippingOptions.length ? shippingOptions : FALLBACK_SHIPPING).map((item) => {
+              if (!isShippingMethod(item.key)) return null;
+              const method = item.key;
+              const selected = shipping === method;
+              const label = 'title' in item ? localText(item.title, language) : t(item.labelKey);
+              return (
+                <Pressable
+                  key={method}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => setShipping(method)}
+                  style={({ pressed }) => [styles.ship, selected && styles.shipOn, pressed && styles.pressed]}>
+                  <View style={styles.shipCopy}>
+                    <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
+                    <Text style={styles.shipLabel}>{label}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {!pickup ? (
+              <>
+                <LabeledField
+                  label={t('checkout.address')}
+                  placeholder="12 Independence Ave"
+                  autoComplete="street-address"
+                  textContentType="fullStreetAddress"
+                  value={address}
+                  onChangeText={setAddress}
+                />
+                <LabeledField
+                  label={t('checkout.city')}
+                  placeholder="Windhoek"
+                  autoComplete="postal-address-locality"
+                  textContentType="addressCity"
+                  value={city}
+                  onChangeText={setCity}
+                />
+              </>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('checkout.country')}
+              onPress={() => setCountryOpen(true)}
+              style={({ pressed }) => [styles.country, pressed && styles.pressed]}>
+              <Text style={styles.rowLabel}>{t('checkout.country')}</Text>
+              <View style={styles.countryRight}>
+                <Text style={styles.rowValue}>{country}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              </View>
+            </Pressable>
+            <LabeledField label={t('checkout.notes')} optional placeholder={t('checkout.notesPlaceholder')} value={notes} onChangeText={setNotes} />
+            <Text style={styles.note}>
+              {t('checkout.clearingNote')}{' '}
+              <Text style={styles.link} onPress={() => openSitePage('terms')}>
+                {t('checkout.terms')}
+              </Text>
+            </Text>
+          </View>
+
+          {session && plan?.eligible ? (
+            <>
+              <Text style={[sectionLabel, styles.block]}>{t('layby.howPay').toUpperCase()}</Text>
+              <View style={styles.section}>
+                <PayOption
+                  selected={payMode === 'full'}
+                  title={t('layby.payFull')}
+                  sub={t('layby.payFullSub')}
+                  onPress={() => setPayMode('full')}
+                />
+                <PayOption
+                  selected={payMode === 'layby'}
+                  title={t('layby.option', { deposit: formatMoney(plan.deposit) })}
+                  sub={t('layby.optionSub', { date: longDate(plan.finalDue, intlLocale) })}
+                  onPress={() => setPayMode('layby')}
+                />
+                {laybyOn ? (
+                  <View style={styles.plan}>
+                    <Row label={t('layby.total')} value={formatMoney(plan.total)} />
+                    <Row label={t('layby.today')} value={formatMoney(plan.deposit)} bold />
+                    <Row label={t('layby.balance')} value={formatMoney(plan.balance)} />
+                    <Row label={t('layby.monthly')} value={`${formatMoney(plan.monthly)} × ${LAYBY.TERM_MONTHS}`} />
+                    <Row label={t('layby.payBy')} value={longDate(plan.finalDue, intlLocale)} />
+                    {(['point1', 'point2', 'point3', 'point4'] as const).map((key) => (
+                      <Text key={key} style={styles.bullet}>
+                        •{'  '}
+                        {t(`layby.${key}`, { min: formatMoney(LAYBY.MIN_PAYMENT) })}
+                      </Text>
+                    ))}
+                    <Text style={styles.link} onPress={() => openSitePage('layby-terms')}>
+                      {t('layby.agreementLink')}
+                    </Text>
+                    {signed ? (
+                      <View style={styles.signedRow}>
+                        <Ionicons name="checkmark-circle" size={20} color={colors.accentText} />
+                        <Text style={[styles.signedText, styles.flex]}>{t('layby.signed', { name: signed.name })}</Text>
+                        <TextButton label={t('layby.signAgain')} muted onPress={() => setSignOpen(true)} />
+                      </View>
+                    ) : (
+                      <SecondaryButton label={t('layby.sign')} onPress={() => setSignOpen(true)} />
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            </>
+          ) : !session && plan?.eligible ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openLogin('/checkout')}
+              style={({ pressed }) => [styles.laybyGuestHint, styles.block, pressed && styles.pressed]}>
+              <Text style={[styles.laybyGuestHintText, styles.flex]}>{t('checkout.guestLaybyHint')}</Text>
+              <Text style={styles.guestSignInText}>{t('checkout.signInLink')}</Text>
+            </Pressable>
+          ) : plan?.blockedBy?.length ? (
+            <Text style={[styles.dashed, styles.block]}>
+              {t('layby.blockedDeals', { items: plan.blockedBy.slice(0, 4).join(', ') + (plan.blockedBy.length > 4 ? '…' : '') })}
+            </Text>
+          ) : session && quote.data && quote.data.subtotal > 0 && quote.data.subtotal < LAYBY.MIN_ORDER && market !== 'eu' ? (
+            <Text style={[styles.dashed, styles.block]}>{t('layby.notEligible', { min: formatMoney(LAYBY.MIN_ORDER) })}</Text>
+          ) : null}
+
+          {!laybyOn ? (
+            <>
+              <Text style={[sectionLabel, styles.block]}>{t('checkout.discountCode').toUpperCase()}</Text>
+              <View style={styles.section}>
+                <Text style={styles.hint}>{t('checkout.discountHint')}</Text>
+                {appliedCode && discount ? (
+                  <View style={styles.codeRow}>
+                    <Ionicons name="pricetag" size={18} color={colors.accentText} />
+                    <Text style={[styles.signedText, styles.flex]}>
+                      {t('checkout.discountLine', { code: discount.code, rate: discount.rate })}
+                    </Text>
+                    <TextButton
+                      label={t('checkout.removeDiscount')}
+                      muted
+                      onPress={() => {
+                        setAppliedCode(null);
+                        setDiscountInput('');
+                        setDiscountError(null);
+                      }}
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.codeRow}>
+                    <Field
+                      style={styles.codeInput}
+                      value={discountInput}
+                      onChangeText={(v) => {
+                        setDiscountInput(v);
+                        setDiscountError(null);
+                      }}
+                      placeholder={t('checkout.discountPlaceholder')}
+                      accessibilityLabel={t('checkout.discountCode')}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      onSubmitEditing={() => void applyDiscount()}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={!discountInput.trim() || checkingCode}
+                      onPress={() => void applyDiscount()}
+                      style={({ pressed }) => [styles.apply, (!discountInput.trim() || checkingCode) && styles.disabled, pressed && styles.pressed]}>
+                      <Text style={styles.applyLabel}>{checkingCode ? t('checkout.checkingDiscount') : t('checkout.applyDiscount')}</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {discountError ? <Text style={styles.error}>{discountError}</Text> : null}
+              </View>
+            </>
+          ) : null}
+
+          <Text style={[sectionLabel, styles.block]}>{t('checkout.summary').toUpperCase()}</Text>
+          <View style={styles.section}>
+            {shown ? (
+              <>
+                {offer?.gifts.map((gift) => (
+                  <View key={`${gift.code}-${gift.name}-${gift.forCode ?? 'order'}`} style={styles.gift}>
+                    <View style={styles.giftImage}>
+                      <Image source={{ uri: `${shopUrl()}${gift.image}` }} style={styles.giftPhoto} contentFit="contain" />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.giftTag}>{t('checkout.freeGift').toUpperCase()}</Text>
+                      <Text style={styles.giftName}>
+                        {gift.qty} × {gift.name}
+                      </Text>
+                      <Text style={styles.giftWhy}>{gift.forCode ? t('checkout.giftWith', { code: gift.forCode }) : `Black Friday · ${gift.reason}`}</Text>
+                    </View>
+                    <Text style={styles.giftFree}>{t('checkout.free').toUpperCase()}</Text>
+                  </View>
+                ))}
+                {laybyOn && plan ? (
+                  <>
+                    <Row label={t('checkout.merchandise')} value={formatMoney(plan.subtotal)} />
+                    <Row label={t('checkout.shipping')} value={formatMoney(plan.shipping)} />
+                    <Row label={t('checkout.vat', { rate: plan.vat.rate })} value={formatMoney(plan.vat.amount)} />
+                    <View style={styles.divider} />
+                    <Row label={t('layby.total')} value={formatMoney(plan.total)} />
+                    <Row label={t('layby.today')} value={formatMoney(plan.deposit)} bold />
+                    <Text style={styles.hint}>{t('layby.point3')}</Text>
+                  </>
+                ) : (
+                  <>
+                    <Row label={t('checkout.merchandise')} value={formatMoney(shown.subtotal)} />
+                    {offer?.discounts.map((d) => (
+                      <Row key={d.label} label={t('checkout.bfLine', { label: d.label })} value={`-${formatMoney(d.amount)}`} green />
+                    ))}
+                    {discount ? (
+                      <Row
+                        label={t('checkout.discountLine', { code: discount.code, rate: discount.rate })}
+                        value={discount.amount > 0 ? `-${formatMoney(discount.amount)}` : formatMoney(0)}
+                        green
+                      />
+                    ) : null}
+                    <Row label={t('checkout.shipping')} value={formatMoney(shown.shipping)} />
+                    <Row label={t('checkout.vat', { rate: shown.vat.rate })} value={formatMoney(shown.vat.amount)} />
+                    <View style={styles.divider} />
+                    <Row label={t('checkout.total')} value={formatMoney(shown.total)} bold />
+                  </>
+                )}
+              </>
+            ) : (
+              <Text style={styles.hint}>{quote.isError ? "Can't load the shop" : '…'}</Text>
+            )}
+            <Text style={styles.hint}>{t('checkout.totalsNote')}</Text>
+          </View>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {session && payments.pending && !busy ? (
+            <View style={styles.pending}>
+              <Text style={styles.pendingTitle}>{t('payment.pendingTitle')}</Text>
+              <Text style={styles.pendingBody}>{t('payment.pendingBody')}</Text>
+              <SecondaryButton
+                label={t('payment.checkAgain')}
+                disabled={payments.checking}
+                onPress={() => void payments.recheck()}
+              />
+            </View>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canPay || !!busy || (!!session && payments.checking)}
+            onPress={() => {
+              pressHaptic();
+              void pay();
+            }}
+            style={({ pressed }) => [
+              styles.payBtn,
+              (!canPay || !!busy || (!!session && payments.checking)) && styles.disabled,
+              pressed && styles.pressed,
+            ]}>
+            <Ionicons name="lock-closed" size={16} color="#FFFFFF" />
+            <Text style={styles.payBtnLabel}>{payButtonLabel}</Text>
+          </Pressable>
+
+          <Text style={styles.agree}>
+            {t('checkout.agreeBefore')}{' '}
+            <Text style={styles.link} onPress={() => openSitePage('terms')}>
+              {t('checkout.terms')}
+            </Text>{' '}
+            {t('checkout.agreeAnd')}{' '}
+            <Text style={styles.link} onPress={() => openSitePage('returns')}>
+              {t('checkout.returnsPolicy')}
+            </Text>
+            {t('checkout.agreeAfter')}
           </Text>
-          {t('checkout.agreeAfter')}
-        </Text>
-      </FormScroll>
-      {plan?.eligible && signOpen ? (
+        </FormScroll>
+      </View>
+
+      {session && plan?.eligible && signOpen ? (
         <LaybySignSheet
           visible
           plan={plan}
@@ -672,18 +739,70 @@ function longDate(iso: string, locale: string) {
 }
 
 const useStyles = makeStyles(({ colors }) => ({
-  block: { marginTop: 24 },
+  backdrop: {
+    flex: 1,
+    backgroundColor: '#F5F5F7',
+  },
+  guestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: colors.bg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    marginBottom: 8,
+  },
+  guestBannerText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.muted,
+  },
+  guestBannerBold: {
+    fontFamily: fonts.bodySemi,
+    color: colors.text,
+  },
+  guestSignIn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  guestSignInText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 14,
+    color: colors.text,
+  },
+  laybyGuestHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: colors.bg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  laybyGuestHintText: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  block: { marginTop: 18 },
   section: {
     gap: 14,
     padding: 16,
-    borderRadius: radius.card,
-    backgroundColor: colors.elevated,
+    borderRadius: 16,
+    backgroundColor: colors.bg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
   ship: {
-    minHeight: 56,
-    borderRadius: radius.card,
+    minHeight: 54,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 14,
@@ -692,41 +811,61 @@ const useStyles = makeStyles(({ colors }) => ({
     justifyContent: 'space-between',
     backgroundColor: colors.bg,
   },
-  shipOn: { borderWidth: 2, borderColor: colors.accent },
+  shipOn: { borderWidth: 1.5, borderColor: '#111111', backgroundColor: '#FAFAFB' },
   pressed: { opacity: 0.85 },
   shipCopy: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.accent },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  radioOn: { borderColor: '#111111' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#111111' },
   shipLabel: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },
-  shipCost: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
   country: {
     height: 48,
     borderRadius: radius.input,
-    backgroundColor: colors.elevated,
+    backgroundColor: '#F5F5F7',
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  countryRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 2 },
   rowLabel: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   rowValue: { fontFamily: fonts.body, fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
   bold: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
-  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 6 },
+  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 4 },
   error: { fontFamily: fonts.body, fontSize: 14, color: colors.danger, marginBottom: 6 },
-  pending: { gap: 8, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, marginBottom: 6 },
+  pending: { gap: 8, padding: 16, borderRadius: 16, backgroundColor: colors.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 6 },
   pendingTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.warn },
   pendingBody: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text },
   flex: { flex: 1 },
-  note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.muted, backgroundColor: colors.surface, borderRadius: 10, padding: 10 },
+  note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.muted, backgroundColor: '#F5F5F7', borderRadius: 10, padding: 10 },
   link: { fontFamily: fonts.bodySemi, color: colors.text, textDecorationLine: 'underline' },
   agree: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.muted, textAlign: 'center', marginTop: 4, marginBottom: 24 },
+  payBtn: {
+    marginTop: 8,
+    height: 54,
+    borderRadius: radius.chip,
+    backgroundColor: '#58B82C',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  payBtnLabel: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
   payOption: { alignItems: 'flex-start', paddingVertical: 12, gap: 10, justifyContent: 'flex-start' },
   radioTop: { marginTop: 2 },
   optionSub: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
-  plan: { gap: 8, padding: 14, borderRadius: radius.card, backgroundColor: colors.surface },
+  plan: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: '#F5F5F7' },
   bullet: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.muted },
   signedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   signedText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text },
@@ -736,15 +875,16 @@ const useStyles = makeStyles(({ colors }) => ({
     lineHeight: 18,
     color: colors.muted,
     padding: 14,
-    borderRadius: radius.card,
+    borderRadius: 16,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.border,
+    backgroundColor: colors.bg,
   },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   codeInput: { flex: 1 },
-  apply: { height: 48, paddingHorizontal: 18, borderRadius: radius.input, backgroundColor: colors.inverse, alignItems: 'center', justifyContent: 'center' },
-  applyLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.onInverse },
+  apply: { height: 48, paddingHorizontal: 18, borderRadius: radius.input, backgroundColor: '#111111', alignItems: 'center', justifyContent: 'center' },
+  applyLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: '#FFFFFF' },
   disabled: { opacity: 0.45 },
   green: { color: colors.accentText },
   gift: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },

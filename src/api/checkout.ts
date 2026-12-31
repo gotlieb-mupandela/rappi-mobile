@@ -36,7 +36,7 @@ export async function fetchCheckoutQuote(body: {
 export async function createPayment(body: CreatePaymentBody): Promise<CreatePaymentSuccess> {
   return apiFetch<CreatePaymentSuccess>('/api/payments/dpo/create', {
     method: 'POST',
-    auth: true,
+    auth: body.layby ? true : 'optional',
     body: { ...body, lines: priceLines(body.lines) },
     fallbackMessage: "Payment couldn't be started. Try again.",
   });

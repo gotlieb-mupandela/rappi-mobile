@@ -68,7 +68,8 @@ async function accessToken(): Promise<string | null> {
 type FetchOptions = {
   method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
-  auth?: boolean;
+  /** true requires a signed-in token; 'optional' attaches the token when signed in and allows guests. */
+  auth?: boolean | 'optional';
   fallbackMessage?: string;
   timeoutMs?: number;
   cache?: RequestCache;
@@ -82,10 +83,12 @@ async function rawFetch(path: string, options: FetchOptions, token: string | nul
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  if (options.auth) {
+  if (options.auth === true) {
     if (!token) {
       throw new ApiError('Please sign in.', 401);
     }
+    headers.Authorization = `Bearer ${token}`;
+  } else if (options.auth === 'optional' && token) {
     headers.Authorization = `Bearer ${token}`;
   }
   const controller = new AbortController();
@@ -122,7 +125,7 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
 
   // A 401 from one store route must not end the session: Supabase clears it by itself
   // when the refresh token is truly invalid.
-  if (options.auth && response.status === 401) {
+  if (options.auth === true && response.status === 401) {
     const { data, error } = await supabase.auth.refreshSession();
     if (error || !data.session) {
       throw new ApiError('Please sign in.', 401);

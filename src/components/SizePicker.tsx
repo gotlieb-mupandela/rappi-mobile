@@ -2,18 +2,19 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { ProductSize } from '@/src/api/types';
 import { makeStyles } from '@/src/lib/theme';
-import { fonts, radius } from '@/src/theme';
+import { fonts } from '@/src/theme';
 
 type Props = {
   sizes: ProductSize[];
   value?: string;
   onChange: (size: string) => void;
-  /** Optional longer label per size, e.g. "S25 · 8 pairs" for assortments. */
+  /** Optional display label per size, e.g. "UK 8" for Namibia footwear or "S25 · 8 pairs" for assortments. */
   labels?: Record<string, string>;
 };
 
 export function SizePicker({ sizes, value, onChange, labels }: Props) {
   const styles = useStyles();
+  const hasLongLabel = sizes.some((s) => (labels?.[s.size] ?? s.size).length > 8);
   return (
     <View style={styles.wrap}>
       {sizes.map((item) => {
@@ -29,12 +30,15 @@ export function SizePicker({ sizes, value, onChange, labels }: Props) {
             accessibilityState={{ selected, disabled: soldOut }}
             accessibilityLabel={label}
             style={({ pressed }) => [
-              styles.chip,
+              styles.tile,
+              hasLongLabel ? styles.tileWide : styles.tileThird,
               selected && styles.selected,
               soldOut && styles.sold,
               pressed && !soldOut && styles.pressed,
             ]}>
-            <Text style={[styles.label, selected && styles.selectedLabel, soldOut && styles.soldLabel]}>{label}</Text>
+            <Text style={[styles.label, selected && styles.selectedLabel, soldOut && styles.soldLabel]} numberOfLines={1}>
+              {label}
+            </Text>
           </Pressable>
         );
       })}
@@ -48,37 +52,44 @@ const useStyles = makeStyles(({ colors }) => ({
     flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
-    minHeight: 40,
-    minWidth: 48,
-    paddingHorizontal: 14,
-    borderRadius: radius.chip,
+  tile: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#E5E5EA',
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tileThird: {
+    width: '31.4%',
+    flexGrow: 0,
+  },
+  tileWide: {
+    minWidth: 72,
+    paddingHorizontal: 14,
+  },
   selected: {
-    borderColor: colors.accentText,
-    backgroundColor: colors.accentMuted,
+    borderColor: colors.inverse,
+    backgroundColor: colors.inverse,
   },
   sold: {
-    opacity: 0.5,
-    backgroundColor: colors.surface,
+    backgroundColor: '#FAFAFC',
+    borderColor: '#F0F0F3',
   },
   label: {
-    fontFamily: fonts.body,
-    fontSize: 14,
+    fontFamily: fonts.bodySemi,
+    fontSize: 13.5,
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   selectedLabel: {
-    fontFamily: fonts.bodyBold,
-    color: colors.accentText,
+    color: colors.onInverse,
   },
   soldLabel: {
     textDecorationLine: 'line-through',
-    color: colors.muted,
+    color: '#B5B5BE',
   },
   pressed: { opacity: 0.85 },
 }));
