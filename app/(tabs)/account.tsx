@@ -82,6 +82,7 @@ export default function AccountScreen() {
     queryClient.removeQueries({ queryKey: ['profile'] });
     queryClient.removeQueries({ queryKey: ['laybys'] });
     queryClient.removeQueries({ queryKey: ['layby'] });
+    queryClient.removeQueries({ queryKey: ['creator-dashboard'] });
   };
 
   const signOut = async () => {
@@ -211,6 +212,7 @@ export default function AccountScreen() {
           <SettingsRow icon="cube-outline" label={t('orders.trackOrder')} detail={t('orders.trackHint')} onPress={() => router.push('/track')} />
           <SettingsRow icon="heart-outline" label="Wishlist" value={wishlistValue} onPress={() => router.push('/wishlist')} />
           <SettingsRow icon="calendar-outline" label={t('layby.navLink')} detail={t('layby.navHint')} onPress={() => router.push('/laybys')} />
+          <SettingsRow icon="link-outline" label={t('creator.navLabel')} detail={t('creator.navDetail')} onPress={() => router.push('/creator')} />
           <SettingsRow icon="shirt-outline" label={t('quote.title')} detail={t('quote.hint')} onPress={() => router.push('/teamwear-quote')} />
           <SettingsRow icon="ticket-outline" label={t('opening.myCoupon')} detail={t('opening.hint')} onPress={() => router.push('/opening')} />
         </SettingsGroup>

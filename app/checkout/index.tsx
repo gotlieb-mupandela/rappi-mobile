@@ -78,6 +78,7 @@ export default function CheckoutScreen() {
   const [country, setCountry] = useState(market === 'eu' ? 'France' : 'Namibia');
   const [countryOpen, setCountryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [totalChangedNotice, setTotalChangedNotice] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [charged, setCharged] = useState<CheckoutQuote | null>(null);
   const [discountInput, setDiscountInput] = useState('');
@@ -114,6 +115,7 @@ export default function CheckoutScreen() {
 
   useEffect(() => {
     setCharged(null);
+    setTotalChangedNotice(false);
   }, [country, linesKey, shipping, appliedCode, payMode]);
 
   const quoteLines = () => bag.lines.map((line) => ({ code: line.code, size: line.size, qty: line.qty }));
@@ -192,6 +194,7 @@ export default function CheckoutScreen() {
     }
     setBusy(t('checkout.openingDpo'));
     setError(null);
+    setTotalChangedNotice(false);
 
     let payment: Awaited<ReturnType<typeof createPayment>>;
     let previousOrder: string | null | undefined;
@@ -214,6 +217,7 @@ export default function CheckoutScreen() {
         notes: notes.trim(),
         shippingMethod: shipping,
         lines: quoteLines(),
+        reviewedTotal: laybyOn && signed ? signed.total : shown?.total,
         ...(laybyOn && signed
           ? {
               layby: true,
@@ -241,6 +245,19 @@ export default function CheckoutScreen() {
       setBusy(null);
       if (err instanceof ApiError && err.status === 401) {
         openLogin('/checkout');
+        return;
+      }
+      if (err instanceof ApiError && err.status === 409 && err.code === 'quote_changed' && err.quote) {
+        const updated = err.quote as CheckoutQuote;
+        setCharged({
+          ...updated,
+          blackFriday: laybyOn ? null : (updated.blackFriday ?? quote.data?.blackFriday ?? null),
+          layby: updated.layby ?? quote.data?.layby,
+        });
+        setSigned(null);
+        setTotalChangedNotice(true);
+        void queryClient.invalidateQueries({ queryKey: ['cart-prices'] });
+        toast.show(t('checkout.totalChangedToast'), { icon: 'alert-circle-outline' });
         return;
       }
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
@@ -636,6 +653,12 @@ export default function CheckoutScreen() {
             <Text style={styles.hint}>{t('checkout.totalsNote')}</Text>
           </View>
 
+          {totalChangedNotice ? (
+            <View style={styles.changedBanner}>
+              <Ionicons name="alert-circle" size={18} color={colors.warn} />
+              <Text style={styles.changedBannerText}>{t('checkout.totalChanged')}</Text>
+            </View>
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {session && payments.pending && !busy ? (
             <View style={styles.pending}>
@@ -839,6 +862,24 @@ const useStyles = makeStyles(({ colors }) => ({
   bold: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
   hint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 4 },
   error: { fontFamily: fonts.body, fontSize: 14, color: colors.danger, marginBottom: 6 },
+  changedBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#FFF7E6',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(196, 132, 12, 0.35)',
+    marginTop: 4,
+  },
+  changedBannerText: {
+    flex: 1,
+    fontFamily: fonts.bodySemi,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: '#8A5A00',
+  },
   pending: { gap: 8, padding: 16, borderRadius: 16, backgroundColor: colors.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 6 },
   pendingTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.warn },
   pendingBody: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text },

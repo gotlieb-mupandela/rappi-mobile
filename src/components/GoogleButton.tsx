@@ -8,7 +8,7 @@ import { signInWithGoogle } from '@/src/lib/oauth';
 import { makeStyles, useTheme } from '@/src/lib/theme';
 import { fonts, radius } from '@/src/theme';
 
-export function GoogleButton({ returnTo }: { returnTo?: string }) {
+export function GoogleButton({ returnTo, primary = false }: { returnTo?: string; primary?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
@@ -21,6 +21,7 @@ export function GoogleButton({ returnTo }: { returnTo?: string }) {
     try {
       if (await signInWithGoogle()) {
         void queryClient.invalidateQueries({ queryKey: ['profile'] });
+        void queryClient.invalidateQueries({ queryKey: ['creator-dashboard'] });
         finishAuth(returnTo);
       }
     } catch (err) {
@@ -38,13 +39,18 @@ export function GoogleButton({ returnTo }: { returnTo?: string }) {
         accessibilityState={{ disabled: busy }}
         disabled={busy}
         onPress={press}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed, busy && styles.busy]}>
+        style={({ pressed }) => [
+          styles.button,
+          primary && styles.buttonPrimary,
+          pressed && styles.pressed,
+          busy && styles.busy,
+        ]}>
         {busy ? (
-          <ActivityIndicator color={colors.text} />
+          <ActivityIndicator color={primary ? '#FFFFFF' : colors.text} />
         ) : (
           <>
-            <Ionicons name="logo-google" size={20} color={colors.text} />
-            <Text style={styles.label}>Continue with Google</Text>
+            <Ionicons name="logo-google" size={19} color={primary ? '#FFFFFF' : colors.text} />
+            <Text style={[styles.label, primary && styles.labelPrimary]}>Continue with Google</Text>
           </>
         )}
       </Pressable>
@@ -64,10 +70,10 @@ export function OrDivider() {
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(({ colors, shadow }) => ({
   wrap: { gap: 8 },
   button: {
-    height: 52,
+    height: 54,
     borderRadius: radius.chip,
     borderWidth: 1,
     borderColor: colors.border,
@@ -76,11 +82,17 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+    ...shadow.card,
   },
-  pressed: { opacity: 0.7 },
+  buttonPrimary: {
+    backgroundColor: '#111111',
+    borderColor: '#111111',
+  },
+  pressed: { opacity: 0.8 },
   busy: { opacity: 0.6 },
   label: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },
-  error: { fontFamily: fonts.body, color: colors.danger },
+  labelPrimary: { color: '#FFFFFF' },
+  error: { fontFamily: fonts.body, fontSize: 13, color: colors.danger, textAlign: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   or: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },

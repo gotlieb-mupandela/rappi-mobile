@@ -141,6 +141,7 @@ export type CreatePaymentBody = {
   notes: string;
   shippingMethod: ShippingMethod;
   lines: CheckoutLine[];
+  reviewedTotal?: number;
   discountCode?: string;
   /** Open a layby: pay the 20% deposit today. */
   layby?: boolean;

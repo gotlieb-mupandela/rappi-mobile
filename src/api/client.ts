@@ -11,6 +11,8 @@ export class ApiError extends Error {
   /** Quote id returned with an email failure, so the same PDF can still be downloaded. */
   quoteId?: string;
   quoteToken?: string;
+  /** Updated checkout quote returned on 409 quote_changed so the shopper can review the new total. */
+  quote?: unknown;
   constructor(message: string, status: number, routeMissing = false) {
     super(message);
     this.name = 'ApiError';
@@ -137,12 +139,13 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
     }
   }
 
-  const json = await readJson<T & { error?: string; code?: string; id?: string; token?: string }>(response, fallback);
+  const json = await readJson<T & { error?: string; code?: string; id?: string; token?: string; quote?: unknown }>(response, fallback);
   if (!response.ok) {
     const error = new ApiError(typeof json.error === 'string' && json.error ? json.error : fallback, response.status);
     if (typeof json.code === 'string') error.code = json.code;
     if (typeof json.id === 'string') error.quoteId = json.id;
     if (typeof json.token === 'string') error.quoteToken = json.token;
+    if (json.quote && typeof json.quote === 'object') error.quote = json.quote;
     throw error;
   }
   return json as T;
