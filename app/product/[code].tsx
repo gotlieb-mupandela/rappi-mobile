@@ -193,7 +193,8 @@ export default function ProductScreen() {
   const submitNotify = async () => {
     if (notifyBusy) return;
     const cleanEmail = notifyEmail.trim();
-    if (!user?.email && !EMAIL_RE.test(cleanEmail)) {
+    const targetEmail = cleanEmail || user?.email?.trim() || '';
+    if (!EMAIL_RE.test(targetEmail)) {
       setNotifyError(t('product.notifyInvalidEmail'));
       return;
     }
@@ -201,7 +202,7 @@ export default function ProductScreen() {
     setNotifyError(null);
     try {
       const res = await subscribeStockNotification({
-        email: cleanEmail || user?.email || undefined,
+        email: targetEmail,
         productCode: code,
         productName: name || code,
       });
@@ -662,6 +663,7 @@ const useStyles = makeStyles(({ colors }) => ({
     fontFamily: fonts.body,
     fontSize: 14,
     color: colors.text,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
   notifyBtn: {
     height: 40,

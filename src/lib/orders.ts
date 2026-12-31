@@ -52,7 +52,9 @@ export function orderStatusLabel(status: string | null | undefined, language: 'e
 }
 
 export function shortOrderId(id: string | number): string {
-  return String(id).replace(/-/g, '').slice(0, 8).toUpperCase();
+  const raw = String(id).trim();
+  if (raw.length <= 20 && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(raw)) return raw.toUpperCase();
+  return raw.replace(/-/g, '').slice(0, 8).toUpperCase();
 }
 
 export function formatOrderDate(iso: string, locale = 'en-NA'): string {
