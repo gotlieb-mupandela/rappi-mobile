@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Image as ExpoImage } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -135,6 +136,14 @@ export default function ProductScreen() {
     setIndex(0);
   }, [code]);
 
+  useEffect(() => {
+    const urls = images
+      .slice(0, 4)
+      .map((u) => sizedImage(u, IMAGE_WIDTH.full))
+      .filter((u): u is string => Boolean(u));
+    if (urls.length > 0) void ExpoImage.prefetch(urls).catch(() => {});
+  }, [images]);
+
   const canAdd = !!(product.data || stored) && !gone && !comingSoon && !soldOut && !!selected && selected.stock > 0;
   const unitPrice = liveProductPrice(product.data, stored);
   const name = liveProductName(product.data, stored);
@@ -206,16 +215,17 @@ export default function ProductScreen() {
                   setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
                 }}>
                 {images.length > 0 ? (
-                  images.map((uri) => (
+                  images.map((uri, slideIndex) => (
                     <RemoteImage
                       key={uri}
                       uri={sizedImage(uri, IMAGE_WIDTH.full)}
-                      placeholder={{ uri: sizedImage(uri, IMAGE_WIDTH.card) }}
+                      placeholder={slideIndex === 0 && stored?.cardImage ? { uri: sizedImage(stored.cardImage, IMAGE_WIDTH.card) } : undefined}
                       placeholderContentFit="contain"
+                      priority={slideIndex === 0 ? 'high' : 'normal'}
                       style={{ width, height: width }}
                       contentFit="contain"
                       cachePolicy="memory-disk"
-                      transition={200}
+                      transition={150}
                     />
                   ))
                 ) : (
