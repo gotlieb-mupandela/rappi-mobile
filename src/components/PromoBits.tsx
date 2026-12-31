@@ -9,6 +9,7 @@ import { openSitePage } from '@/src/api/account';
 import { OPENING } from '@/src/api/opening';
 import { usePromos } from '@/src/api/promos';
 import type { Product } from '@/src/api/types';
+import { NewYearCard } from '@/src/components/NewYearCard';
 import { useLocale } from '@/src/i18n/LocaleProvider';
 import { LAYBY, laybyPlan } from '@/src/lib/layby';
 import { makeStyles } from '@/src/lib/theme';
@@ -88,7 +89,8 @@ export function HomePromos() {
   return (
     <View style={{ gap: 10, marginBottom: 12 }}>
       <OpeningPopup />
-      {promos.blackFridayLive ? <BlackFridayBanner /> : Date.now() < OPENING.PROMO_ENDS_AT ? <OpeningStrip /> : null}
+      {promos.blackFridayLive ? <BlackFridayBanner /> : <NewYearCard />}
+      {!promos.blackFridayLive && Date.now() < OPENING.PROMO_ENDS_AT ? <OpeningStrip /> : null}
       {market !== 'eu' ? <LaybyStrip /> : null}
     </View>
   );
